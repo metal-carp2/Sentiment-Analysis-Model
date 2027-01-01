@@ -1,0 +1,152 @@
+[
+ {
+  "words": "Kids are talking by the door.",
+  "first": {
+   "angry": 0.9675206542015076,
+   "disgust": 0.006027721334248781,
+   "fear": 0.021505184471607208,
+   "happy": 0.0032346323132514954,
+   "neutral": 9.415032400283962e-05,
+   "sad": 0.0002898543607443571,
+   "surprise": 0.0008935285150073469,
+   "calm": 0.0004343273176345974
+  },
+  "known": {
+   "angry": 0.975508451461792,
+   "disgust": 0.006125955376774073,
+   "fear": 0.012069390155375004,
+   "happy": 0.0027511711232364178,
+   "neutral": 0.00021716738410759717,
+   "sad": 0.00036160065792500973,
+   "surprise": 0.0026785924565047026,
+   "calm": 0.0002877291408367455
+  },
+  "reply": "I'm really sorry about this, and I want to get it sorted. Could you please provide me with the address of the apartment?",
+  "plain": "I understand you're having trouble with the heating in your apartment. Could you please provide me with the address of the apartment?"
+ },
+ {
+  "words": "Dogs are sitting by the door.",
+  "first": {
+   "angry": 0.15460596978664398,
+   "disgust": 0.008997932076454163,
+   "fear": 0.14208853244781494,
+   "happy": 0.5854864716529846,
+   "neutral": 0.0015381303383037448,
+   "sad": 0.09194669127464294,
+   "surprise": 0.012026223354041576,
+   "calm": 0.003310029162093997
+  },
+  "known": {
+   "angry": 0.18539726734161377,
+   "disgust": 0.02381216548383236,
+   "fear": 0.20424972474575043,
+   "happy": 0.195672869682312,
+   "neutral": 0.0037469889502972364,
+   "sad": 0.3589228391647339,
+   "surprise": 0.02540355920791626,
+   "calm": 0.002794624539092183
+  },
+  "reply": "I'm so sorry, that must be disappointing. Could you please provide me with the address of the apartment where you moved out?",
+  "plain": "I understand you're looking for your deposit back. Could you please provide the address of the apartment where you moved out?"
+ },
+ {
+  "words": "Kids are talking by the door.",
+  "first": {
+   "angry": 0.0032926187850534916,
+   "disgust": 0.0015681422082707286,
+   "fear": 0.0028661550022661686,
+   "happy": 0.9701128005981445,
+   "neutral": 8.195753616746515e-05,
+   "sad": 0.0013632754562422633,
+   "surprise": 0.020168064162135124,
+   "calm": 0.0005470257019624114
+  },
+  "known": {
+   "angry": 0.0012790397740900517,
+   "disgust": 0.0039039195980876684,
+   "fear": 0.002418264513835311,
+   "happy": 0.976439893245697,
+   "neutral": 2.304071676917374e-05,
+   "sad": 0.003348055761307478,
+   "surprise": 0.006724076811224222,
+   "calm": 0.005863764323294163
+  },
+  "reply": "I understand you want to come pick up the keys. When would you like to come in?",
+  "plain": "I understand you want to come pick up the keys. When would you like to come?"
+ },
+ {
+  "words": "Dogs are sitting by the door.",
+  "first": {
+   "angry": 0.005420316476374865,
+   "disgust": 0.004246457014232874,
+   "fear": 0.8201396465301514,
+   "happy": 0.05395094305276871,
+   "neutral": 0.0029644155874848366,
+   "sad": 0.09210903942584991,
+   "surprise": 0.00463557243347168,
+   "calm": 0.01653364859521389
+  },
+  "known": {
+   "angry": 0.0013272903161123395,
+   "disgust": 0.001984264235943556,
+   "fear": 0.9452787637710571,
+   "happy": 0.02264433354139328,
+   "neutral": 0.0006125911022536457,
+   "sad": 0.02475852705538273,
+   "surprise": 0.0015418754192069173,
+   "calm": 0.0018523656763136387
+  },
+  "reply": "I understand the worry, and we'll work through it together. Is there an address for the apartment?",
+  "plain": "I understand you're experiencing water damage in your ceiling. Could you please provide me with the address of the apartment?"
+ },
+ {
+  "words": "Dogs are sitting by the door.",
+  "first": {
+   "angry": 0.004071451257914305,
+   "disgust": 0.00018336430366616696,
+   "fear": 0.002174376044422388,
+   "happy": 0.07129542529582977,
+   "neutral": 0.004749078769236803,
+   "sad": 0.0013955077156424522,
+   "surprise": 0.914175808429718,
+   "calm": 0.0019549797289073467
+  },
+  "known": {
+   "angry": 0.007567521184682846,
+   "disgust": 0.0012547456426545978,
+   "fear": 0.004234995227307081,
+   "happy": 0.03373683989048004,
+   "neutral": 0.004874075297266245,
+   "sad": 0.0017104644794017076,
+   "surprise": 0.9449331164360046,
+   "calm": 0.0016881583724170923
+  },
+  "reply": "I can see that was unexpected. Could you please provide me with the address of your apartment?",
+  "plain": "I understand you're concerned about the rent increase. Could you please provide me with the address of the apartment?"
+ },
+ {
+  "words": "Dogs are sitting by the door.",
+  "first": {
+   "angry": 0.00029171700589358807,
+   "disgust": 0.0017236294224858284,
+   "fear": 0.0010739669669419527,
+   "happy": 0.0016191237373277545,
+   "neutral": 0.006413897965103388,
+   "sad": 0.01807001233100891,
+   "surprise": 0.00039951581857167184,
+   "calm": 0.9704080820083618
+  },
+  "known": {
+   "angry": 0.0002797091437969357,
+   "disgust": 0.0008529126062057912,
+   "fear": 0.000857225910294801,
+   "happy": 0.004587093833833933,
+   "neutral": 0.019223157316446304,
+   "sad": 0.008082082495093346,
+   "surprise": 0.0010788434883579612,
+   "calm": 0.9650389552116394
+  },
+  "reply": "I understand. Is there a specific day this week that would work for you?",
+  "plain": "I understand you're interested in viewing the two-bedroom apartment on Mill Road this week. Is there a specific day of the week that would work best for you?"
+ }
+]
