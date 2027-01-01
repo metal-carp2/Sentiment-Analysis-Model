@@ -1,36 +1,30 @@
-# Related work and the open question
+# Related work
 
-From a targeted search in January 2027, read at abstract level. It is not a systematic review.
+Targeted search, January 2027. Papers marked * were read only as abstracts.
 
-## Already done
+## RAVDESS speech, 8 emotions, unheard speakers
 
-| Topic | Paper | What it covers |
+| Work | Accuracy | Protocol |
 | --- | --- | --- |
-| Pretrained speech models across corpora | [Alasaaf et al. 2026](https://consensus.app/papers/details/w:0165f6cd-ba9e-4b7a-bff7-a0b54af3efab/) | CREMA-D, RAVDESS, SAVEE and TESS, the same four corpora indexed here. About 58% recall on unseen corpora. |
-| Cross-corpus at scale | [Ito et al. 2026](https://consensus.app/papers/details/w:3e0d617f-42de-452d-9712-c33d43d4d757/) | Ten datasets, trained on each and tested on the other nine. |
-| Language or corpus effects | [Babar et al. 2026](https://consensus.app/papers/details/w:45ff023e-81cc-4f5e-b158-0ff144a12838/) | Eight corpora. Corpus differences matter more than language. |
-| Calibration and abstention on IEMOCAP | [Laxmi et al. 2026](https://consensus.app/papers/details/w:4f2ca4c8-a076-402a-8b52-308bf3c4f7b5/) | Temperature scaling and abstention within one corpus. |
-| Uncertainty and human disagreement | [Byalal et al. 2026](https://consensus.app/papers/details/w:e550b394-8d17-468e-bd1d-babfd3347946/) | Correlation of 0.29 with annotator entropy on IEMOCAP. |
-| Uncertainty on bad audio | [Schrüfer et al. 2024](https://consensus.app/papers/details/w:a894b7df-9aae-4b73-90fa-1d651183db59/) | Corrupted signals and non-speech. |
-| Prediction sets across datasets | [Jia et al. 2025](https://consensus.app/papers/details/w:bcebf51b-d3eb-4bab-bc9e-eb913887037a/) | Statistical guarantees, with cross-dataset tests. The closest neighbour. |
+| [Luna-Jiménez et al. 2022](https://doi.org/10.3390/app12010327) | 81.8% | 5 actor folds, fine-tuned XLSR wav2vec 2.0. The folds used here. |
+| [CAMuLeNet 2024](https://arxiv.org/abs/2406.08931) | 82.3% | 10 speaker folds |
+| [EmoBox 2024](https://arxiv.org/abs/2406.07162) | 75.9% | 4 speaker folds, Whisper large-v3 |
+| [VoxEmo 2026](https://arxiv.org/abs/2603.08936) | 90.8% | 4 speaker folds, Qwen2-Audio with LoRA. Its training data is undisclosed, so overlap with RAVDESS cannot be ruled out. |
 
-## The gap
+Folds differ between rows, so small differences mean little. On CREMA-D, human listeners given audio only chose the intended emotion [40.9%](https://doi.org/10.1109/TAFFC.2014.2336244) of the time.
 
-Cross-corpus papers mostly report accuracy. Calibration papers mostly stay inside one corpus. We did not find one that measures both for discrete emotions in a leave-one-corpus-out design:
+## Knowing when to skip a clip
 
-> When a speech emotion model meets a corpus it has never heard, does its confidence still tell you which answers to skip, and can calibrating on *other* corpora repair it?
+- [Sridhar and Busso 2019](https://doi.org/10.21437/Interspeech.2019-1842) set reject thresholds for a target risk in speech emotion recognition, within MSP-Podcast.
+- [Jia et al. 2025](https://arxiv.org/abs/2503.22712) calibrate prediction sets on IEMOCAP and test on TESS. Standard conformal coverage falls below target there. They output sets of emotions; they do not skip clips.
+- [AffectBridge-UQ](https://github.com/Mind-Twister-Wizard/AffectBridge-UQ), an unpublished 2026 repository, holds out corpora including the three used here, sets an accept threshold on source data and reports risk on the unseen corpus. It makes no accuracy promise and does not calibrate on held-out corpora. This is the closest work we found.
+- [Schrüfer et al. 2024](https://arxiv.org/abs/2407.01143) test uncertainty on corrupted audio and non-speech.
+- [Alasaaf et al. 2026](https://arxiv.org/abs/2612.22057)* measure accuracy across CREMA-D, RAVDESS, SAVEE and TESS with frozen encoders.
 
-Outside speech, [Ovadia et al. 2019](https://consensus.app/papers/details/w:eb7e1f35-653c-4cf7-bf09-e1643a78af34/) found that calibration fitted on familiar data falls short under dataset shift, which is the result to test against.
+Calibrating on held-out domains is an established idea outside speech: [Gong et al. 2021](https://arxiv.org/abs/2104.00742), [Yu et al. 2022](https://arxiv.org/abs/2206.02757), [Wald et al. 2021](https://arxiv.org/abs/2102.10395), [Kamath et al. 2020](https://arxiv.org/abs/2006.09462), and [Duchi et al. 2024](https://arxiv.org/abs/2403.16336), whose leave-one-environment-out procedure is the nearest to ours.
 
-## What this repository shows so far
+## What is left open
 
-- Within IEMOCAP, calibration works: error falls from 0.115 to 0.013.
-- On three RAVDESS clips the shipped model is confidently wrong. That motivates the question but is not evidence for an answer.
+We found no peer-reviewed speech emotion study that sets a skip threshold on source corpora for a stated accuracy and then reports the accuracy delivered on an unseen corpus, or that fits the threshold on leave-one-source-corpus-out predictions. We could not open two recent papers that might overlap: EMT-DS (IEEE TAC 2026) and [SURBN](https://www.sciencedirect.com/science/article/abs/pii/S0950705126017466).
 
-## The experiment that would answer it
-
-1. Hold out each of RAVDESS, TESS, CREMA-D and SAVEE in turn and train on the rest, over several seeds.
-2. Fit temperature on speakers from the training corpora, then again on a whole extra held-out corpus.
-3. Report recall, calibration error and accuracy against coverage on the unseen corpus.
-
-TESS has two speakers and SAVEE has four, so results on those two need wide error bars.
+This project measures that, and tests whether the known held-out-domain idea fixes it. The promise gap in [protocol.md](protocol.md) is a one-sided relative of conformal coverage gap, put in terms a developer can use.
