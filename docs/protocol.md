@@ -41,3 +41,24 @@ H2 fails if the gap is not smaller on at least two of three targets for the main
 Separate from the study: 8-emotion RAVDESS with five actor-disjoint folds. Settings are chosen on validation actors inside the training folds, never on test actors.
 
 ## Changes
+
+### Second method: rehearsal (1 January 2027)
+
+Added after seeing the first results in `transfer.json`, and written before running this method. The target corpora are therefore no longer fresh, and this part is exploratory. Settings below are fixed in advance and not tuned on target labels.
+
+What the first run showed: crossed cut-offs cut the gap mostly by refusing to answer. Without per-corpus scaling they answered 2% of RAVDESS clips on average.
+
+Rehearsal treats each source corpus as if it were the unseen one and runs the full procedure on it:
+
+1. Standardize each corpus with its own unlabelled clips.
+2. Train three probes on low, middle and high WavLM layers and average them.
+3. Adapt: twice, take clips from the unseen corpus where all three probes agree, keep the more confident half for each predicted class, and retrain with those predictions as labels.
+4. On the rehearsal corpora, where labels are known, fit a logistic model of whether the prediction is right. Inputs: confidence, margin, number of agreeing probes and the spread between probes.
+5. Repeat steps 1 to 3 on the real target, score it with the model from step 4, and use cut-offs set on the rehearsal scores.
+
+Steps 1 and 3 use target audio but never target labels.
+
+The gap alone rewards silence, so a second measure is added. **Kept coverage**: mean over promises of the share of clips answered, counting zero whenever the accuracy delivered is more than 2 points below the promise.
+
+- H3: rehearsal has higher kept coverage than both home and crossed cut-offs (each with per-corpus scaling) on at least two of three targets.
+- H4: adaptation (step 3) raises recall on at least two of three targets over the same probes without it.
