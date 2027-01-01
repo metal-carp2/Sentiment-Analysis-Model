@@ -35,20 +35,32 @@ Eight emotions, 24 actors, five folds. Every actor is scored by a model that nev
 | Model | Accuracy | 95% interval | On the most confident 60% |
 | --- | --- | --- | --- |
 | CNN, trained from scratch | 60.4% | 56.1% to 64.5% | 73.5% |
-| WavLM Base+, pretrained | 74.3% | 70.4% to 78.1% | 90.3% |
+| WavLM Base+, fine-tuned | 74.3% | 70.4% to 78.1% | 90.3% |
+| Four feature sets combined | 82.6% | 77.8% to 87.0% | 94.3% |
+| Same, scaled to each speaker | **89.6%** | 85.6% to 93.1% | 98.0% |
 
 ![RAVDESS accuracy per actor, and accuracy when the model may skip clips](docs/figures/ravdess.png)
 
 The CNN has 909,193 parameters and was trained only on RAVDESS. WavLM Base+ was pretrained by Microsoft on unlabelled speech; I fine-tuned it on CREMA-D and TESS, then on the RAVDESS training actors. The last column lets each model skip the 40% of clips it is least sure about.
 
-The best comparable published result I could check is about 82%, so WavLM here is behind the state of the art. A 2026 paper reports 90.8% with a much larger model whose training data is not public.
+The combined model mixes learned features from Whisper, WavLM Large and HuBERT with 88 hand-made measurements of pitch, loudness and voice quality (eGeMAPS). The encoders stay frozen and only small classifiers are trained. The mix for each fold is picked on the other actors. The measurements alone are weak, and a check without them scored about the same.
+
+The best comparable published result I could check is about 82%, level with the 82.6% row. A 2026 paper reports 90.8% with a much larger model whose training data is not public.
+
+### Scaling to the speaker
+
+People differ in how high, loud or tense their normal voice is. The last row removes that by rescaling every feature with the speaker's own clips. It needs no labels, but it does use recordings of the test speaker, so compare it only with other methods that adapt to the speaker.
+
+![Accuracy by number of clips from the new speaker, and by which clips they are](docs/figures/speaker.png)
+
+Ten random clips are enough for 86%. The clips must cover a mix of emotions. Scaled from calm and neutral clips alone, accuracy falls to 66%, well below not scaling at all. RAVDESS gives every actor the same balanced set, which real recordings will not.
 
 ## Limits
 
 - All six corpora are acted speech. Real calls will be harder.
 - RAVDESS, CREMA-D and TESS were reused across three methods, so their results are exploratory. EmoDB, MESS and AlbEmo were scored once.
 - MESS contains only three of the six emotions studied. Its emotions are read from the letter in each file name.
-- Rescaling needs a batch of unlabelled clips from the new corpus.
+- Rescaling needs a batch of unlabelled clips from the new corpus or speaker, and for a speaker they must span several emotions.
 - This is a research prototype. It should not be used to make decisions about people.
 
 ## Install
@@ -112,8 +124,13 @@ python research/voting.py --data ../data
 python research/benchmark.py --data ../data --model cnn --only --epochs 60
 python research/benchmark.py --data ../data --model wavlm
 python research/summarize.py --data ../data
+python research/speaker.py --data ../data
+python research/ensemble.py --data ../data
+python research/speaker_checks.py --data ../data
 python research/figures.py
 ```
+
+The last three also need [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), [WavLM Large](https://huggingface.co/microsoft/wavlm-large) and [HuBERT Large](https://huggingface.co/facebook/hubert-large-ll60k) in `data/whisper-large-v3`, `data/wavlm-large` and `data/hubert-large`. I ran them on a rented RTX 4090, where they take a few minutes.
 
 On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once features are saved, and one WavLM run takes 2 to 3 hours.
 
@@ -128,7 +145,7 @@ On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once feature
 
 ## Code
 
-- `research/`: the cross-corpus study. `voting.py` is corpus voting, `transfer.py` and `rehearsal.py` the two earlier methods, `metrics.py` the promise gap and kept coverage, `benchmark.py` the RAVDESS models.
+- `research/`: the cross-corpus study. `voting.py` is corpus voting, `transfer.py` and `rehearsal.py` the two earlier methods, `metrics.py` the promise gap and kept coverage, `benchmark.py` the fine-tuned RAVDESS models, `speaker.py` and `ensemble.py` the combined model and speaker scaling.
 - `docs/`: the study plan, related work, saved results and figures.
 - `speech_emotion/`: the installed package and the only code shipped in the wheel. `cli.py` defines the `emotion-session` commands, `menu.py` the interactive menu, `sessions.py` the backend-independent analysis and reporting, `models.py` the shared preprocessing and prediction, and `network.py` the PyTorch network and its file format.
 - `live_emotion.py`: bounded microphone buffer, quiet-window gating, and WAV replay.

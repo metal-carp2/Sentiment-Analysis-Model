@@ -13,6 +13,14 @@ Targeted search, January 2027. Papers marked * were read only as abstracts.
 
 Folds differ between rows, so small differences mean little. On CREMA-D, human listeners given audio only chose the intended emotion [40.9%](https://doi.org/10.1109/TAFFC.2014.2336244) of the time.
 
+## Ideas tried to raise accuracy
+
+- [MEDUSA 2025](https://arxiv.org/abs/2506.09556), first in an Interspeech 2025 emotion challenge, combines WavLM, HuBERT and Whisper. The combined model here uses the same three families.
+- [A second entry](https://arxiv.org/abs/2506.02088) found Whisper the strongest single encoder and added prosody features. Whisper was strongest here too. Prosody made no clear difference.
+- [Babar et al. 2026](https://arxiv.org/abs/2612.10494)* rescale each corpus without labels. Speaker scaling applies that step to one person at a time. Scaling features by speaker is an old practice in this field and is not a new method.
+- [Diatlova et al. 2024](https://arxiv.org/abs/2405.04485) found label smoothing lowered F1.
+- [Luna-Jiménez et al. 2022](https://doi.org/10.3390/app12010327) add facial action units to the voice and go from 81.8% to 86.7% on the folds used here.
+
 ## Knowing when to skip a clip
 
 - [Sridhar and Busso 2019](https://doi.org/10.21437/Interspeech.2019-1842) set reject thresholds for a target risk in speech emotion recognition, within MSP-Podcast.

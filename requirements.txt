@@ -8,3 +8,4 @@ scikit-learn==1.9.1
 matplotlib>=3.9
 transformers==4.57.6  # research/ only
 joblib
+opensmile  # research/ only, free for non-commercial use

@@ -1,4 +1,4 @@
-"""Draw the research figures from docs/voting.json and docs/benchmark.json."""
+"""Draw the research figures from the JSON results in docs/."""
 import json
 import sys
 from pathlib import Path
@@ -74,8 +74,29 @@ def benchmark(data):
     save(fig, 'ravdess.png')
 
 
+def speaker(data, checks):
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9.6, 3.9), layout='constrained')
+    few = {int(k): np.mean(v) for k, v in data['few'].items()}
+    left.plot([*few, 60], [*few.values(), data['speaker']['accuracy']], 'o-', color=BLUE, lw=2, ms=7, mec='white', label='Scaled to the speaker')
+    left.axhline(data['none']['accuracy'], color=MUTED, lw=1.2, ls='--', label='Nothing known about the speaker')
+    left.set(xlim=(0, 63), ylim=(.6, 1), xlabel='Unlabelled clips from the new speaker', ylabel='Accuracy on unheard actors', title='Random clips, mixed emotions')
+    left.legend(loc='lower right', fontsize=9, frameon=True, edgecolor=AXIS, framealpha=1)
+    rows = (('All 60 clips', 'all_clips'), ('No angry, fearful or happy', 'no_angry_fear_happy'), ('Angry only', 'angry_only'), ('Calm and neutral only', 'calm_and_neutral_only'))
+    for i, (_, key) in enumerate(rows):
+        right.barh(-i, checks[key], height=.55, color=BLUE)
+        right.text(checks[key]+.015, -i, f'{checks[key]:.0%}', va='center', weight='bold')
+    right.set_yticks([-i for i in range(len(rows))], [name for name, _ in rows])
+    right.set(xlim=(0, 1.04), xlabel='Accuracy on unheard actors', title='Which clips the speaker is scaled from')
+    percent(left.yaxis)
+    percent(right.xaxis)
+    left.grid(axis='y', color=GRID, lw=.8)
+    right.grid(axis='x', color=GRID, lw=.8)
+    save(fig, 'speaker.png')
+
+
 if __name__ == '__main__':
     votes = json.loads((ROOT/'docs/voting.json').read_text(encoding='utf-8'))
     promises(votes)
     tradeoff(votes)
     benchmark(json.loads((ROOT/'docs/benchmark.json').read_text(encoding='utf-8')))
+    speaker(*(json.loads((ROOT/f'docs/{name}.json').read_text(encoding='utf-8')) for name in ('speaker', 'speaker_checks')))

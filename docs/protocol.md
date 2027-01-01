@@ -116,3 +116,28 @@ Means over five seeds, in `voting.json`.
 - H6 passes on two of three, MESS and AlbEmo. The gains are 0.5 and 2.3 points, so the MESS result is small.
 
 Not predicted in advance: averaged over all six corpora, voting keeps 73% of its promises against 56% for home cut-offs, and the promise gap falls from 0.053 to 0.024. It answers 60% of clips against 76%. It helps where home cut-offs break and costs coverage where they already hold. RAVDESS is not helped at all.
+
+## RAVDESS with frozen encoders and speaker scaling (1 January 2027)
+
+Exploratory. This was not planned in advance, and RAVDESS had been used for everything above.
+
+- Features: mean and spread over time of Whisper large-v3, WavLM Large and HuBERT Large, averaged over early, middle or late layers, plus eGeMAPS. Each feeds a logistic regression. Some of these fits stop at 300 iterations before fully converging.
+- Selection: for each test fold, a greedy search picks the mix of models from four-way cross-validation among the other actors. Test actors take no part in it.
+- Two results were scored: 82.6% with nothing known about the speaker, and 89.6% after scaling each speaker by their own 60 clips.
+- For smaller samples, the speaker's spread is blended with the typical spread of training actors, weighted as if it were ten clips. That weight was fixed without tuning. Each figure averages five random draws: 78.0% with 3 clips, 82.5% with 5, 86.2% with 10, 88.5% with 20 and 89.2% with 40.
+
+Checks run afterwards, with a plain average of the three encoders (`speaker_checks.json`). They chose nothing.
+
+| Check | Accuracy |
+| --- | --- |
+| All 60 clips | 89.0% |
+| Also adding eGeMAPS | 88.6% |
+| Whisper alone | 88.8% |
+| Scaled without angry, fearful or happy clips | 85.8% |
+| Scaled from angry clips only | 66.0% |
+| Scaled from calm and neutral clips only | 65.6% |
+| Training labels shuffled | 10.1% |
+
+Each RAVDESS actor has the same balanced set of emotions, so the average of their clips is a good neutral point. Speaker scaling gains from that balance, and the two single-mood rows show what happens without it.
+
+Four groups of clips in the corpora are exact duplicates. None crosses speakers. Three are CREMA-D pairs with different emotion labels, an error in that dataset.

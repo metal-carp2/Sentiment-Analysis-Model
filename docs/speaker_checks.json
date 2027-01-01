@@ -1,0 +1,9 @@
+{
+ "all_clips": 0.8895833333333333,
+ "all_clips_with_egemaps": 0.8861111111111111,
+ "shuffled_labels": 0.10138888888888889,
+ "calm_and_neutral_only": 0.65625,
+ "angry_only": 0.6604166666666667,
+ "no_angry_fear_happy": 0.8583333333333333,
+ "whisper_only": 0.8875
+}
