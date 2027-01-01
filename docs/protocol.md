@@ -142,4 +142,6 @@ Adding the other five corpora to the training data was also tried, on two of the
 
 Each RAVDESS actor has the same balanced set of emotions, so the average of their clips is a good neutral point. Speaker scaling gains from that balance, and the two single-mood rows show what happens without it.
 
+Phone audio (`phone.json`): clips were cut to 300 to 3400 Hz at 8 kHz and passed through 8-bit mu-law. The mix of models was the one already saved, so nothing was chosen. Training on phone audio as well made little difference: 79.4% against 79.0% without speaker scaling, 87.9% against 88.3% with it.
+
 Four groups of clips in the corpora are exact duplicates. None crosses speakers. Three are CREMA-D pairs with different emotion labels, an error in that dataset.

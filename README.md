@@ -55,6 +55,17 @@ People differ in how high, loud or tense their normal voice is. The last row rem
 
 Ten random clips are enough for 86%. The clips must cover a mix of emotions. Scaled from calm and neutral clips alone, accuracy falls to 66%, well below not scaling at all. RAVDESS gives every actor the same balanced set, which real recordings will not.
 
+### On a phone line
+
+Calls lose most of the high and low sound. I passed the same clips through a simulated phone line (300 to 3400 Hz, 8-bit G.711) and scored the same models without retraining.
+
+| Model | Studio audio | Phone audio |
+| --- | --- | --- |
+| Four feature sets combined | 82.6% | 79.0% |
+| Same, scaled to each speaker | 89.6% | 88.3% |
+
+These are still acted clips. The simulation leaves out background noise, echo and dropped audio, and real callers are mostly calm, which is the case where speaker scaling does badly.
+
 ## Limits
 
 - All six corpora are acted speech. Real calls will be harder.
@@ -127,10 +138,11 @@ python research/summarize.py --data ../data
 python research/speaker.py --data ../data
 python research/ensemble.py --data ../data
 python research/speaker_checks.py --data ../data
+python research/phone.py --data ../data
 python research/figures.py
 ```
 
-The last three also need [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), [WavLM Large](https://huggingface.co/microsoft/wavlm-large) and [HuBERT Large](https://huggingface.co/facebook/hubert-large-ll60k) in `data/whisper-large-v3`, `data/wavlm-large` and `data/hubert-large`. I ran them on a rented RTX 4090, where they take a few minutes.
+The last four also need [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), [WavLM Large](https://huggingface.co/microsoft/wavlm-large) and [HuBERT Large](https://huggingface.co/facebook/hubert-large-ll60k) in `data/whisper-large-v3`, `data/wavlm-large` and `data/hubert-large`. I ran them on a rented RTX 4090, where they take a few minutes.
 
 On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once features are saved, and one WavLM run takes 2 to 3 hours.
 

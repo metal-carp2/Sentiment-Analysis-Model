@@ -2,6 +2,7 @@ import unittest
 import numpy as np
 from research.benchmark import FOLDS
 from research.ensemble import grow
+from research.phone import phone
 from research.speaker import by_speaker, inner
 
 
@@ -25,6 +26,14 @@ class SpeakerTests(unittest.TestCase):
         broken = x.copy()
         broken[np.isin(speaker, sorted(test))] = 1e6
         np.testing.assert_allclose(inner(broken, y, speaker, 0, 1.)[1], p)
+
+    def test_phone_line_keeps_speech_band_only(self):
+        t = np.arange(16000)/16000
+        level = lambda hz: np.sqrt(np.mean(phone(np.sin(2*np.pi*hz*t)*.3+np.sin(2*np.pi*1000*t)*.3)[2000:-2000]**2))
+        self.assertEqual(len(phone(np.zeros(1001, np.float32)+.1)), 1001)
+        self.assertAlmostEqual(level(6000), .3/np.sqrt(2), delta=.02)
+        self.assertAlmostEqual(level(60), .3/np.sqrt(2), delta=.02)
+        self.assertGreater(level(2000), .28)
 
     def test_ensemble_prefers_the_better_model(self):
         y = np.tile(np.arange(4), 10)
