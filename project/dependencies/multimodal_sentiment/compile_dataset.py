@@ -2,7 +2,6 @@
 import numpy as np
 import random
 from dependencies.multimodal_sentiment.extra import extract_dataset2, extract_dataset3, getFeatures
-import tensorflow as tf
 from datasets import load_dataset, Audio
 import dependencies.parameters as param
 from datasets import DownloadConfig
@@ -16,13 +15,12 @@ import math
 import librosa
 import pandas as pd
 import csv
-from keras.preprocessing.sequence import pad_sequences
 
 
 version = "3.0"
 download_config = DownloadConfig(cache_dir="./cache_dir")
 dataset = load_dataset("AbstractTTS/IEMOCAP", split="train", download_config=download_config)
-dataset.cast_column("audio", Audio(sampling_rate=param.SAMPLE_RATE))
+dataset = dataset.cast_column("audio", Audio(sampling_rate=param.SAMPLE_RATE))
 audio_data = dataset["audio"][:]
 transcription_data = dataset["transcription"][:]
 major_emotion = dataset["major_emotion"][:]

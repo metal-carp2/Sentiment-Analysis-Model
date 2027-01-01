@@ -25,7 +25,7 @@ def features(audio, sample_rate=SAMPLE_RATE):
 
 class Predictor:
     def __init__(self, model_dir=MODEL_DIR):
-        import tensorflow as tf
+        from .network import load_network
         model_dir = Path(model_dir)
         self.metadata = json.loads((model_dir/'metadata.json').read_text())
         self.labels = self.metadata['labels']
@@ -33,12 +33,15 @@ class Predictor:
             raise ValueError('Incompatible preprocessing. Use a custom --backend for different features.')
         if not self.labels or len(set(self.labels)) != len(self.labels):
             raise ValueError('Model labels must be nonempty and unique.')
-        self.model = tf.keras.models.load_model(model_dir, compile=False)
-        if self.model.input_shape[-1] != 40 or self.model.output_shape[-1] != len(self.labels):
+        self.model = load_network(model_dir)
+        if self.model.config['inputs'] != 40 or self.model.config['classes'] != len(self.labels):
             raise ValueError('Model and metadata shapes disagree.')
 
     def predict(self, audio, sample_rate=SAMPLE_RATE):
-        probabilities = self.model(features(audio, sample_rate)[None], training=False).numpy()[0]
+        import torch
+        with torch.no_grad():
+            logits = self.model(torch.from_numpy(features(audio, sample_rate))[None])
+        probabilities = logits.softmax(1)[0].numpy()
         if not np.isfinite(probabilities).all():
             raise ValueError('Model returned nonfinite scores.')
         index = int(np.argmax(probabilities))

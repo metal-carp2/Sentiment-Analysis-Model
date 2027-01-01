@@ -44,7 +44,7 @@ class LiveTests(unittest.TestCase):
         p=Predictor()
         self.assertGreater(p.metadata['evaluation']['optimizer_steps'],0)
         self.assertEqual(len(p.labels),8)
-        self.assertIsNotNone(p.model.get_layer('training_normalization'))
+        self.assertGreater(float(p.model.mean.abs().sum()),0)
         result=p.predict(np.sin(np.arange(48000)*.08).astype(np.float32)*.01)
         self.assertIn(result['emotion'],p.labels)
         self.assertAlmostEqual(sum(result['scores'].values()),1,places=5)

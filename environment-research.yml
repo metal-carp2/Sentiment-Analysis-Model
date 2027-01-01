@@ -20,10 +20,9 @@ dependencies:
       - librosa==0.10.2.post1
       - soundfile==0.13.1
       - sounddevice==0.5.2
-      - tensorflow==2.15.1
+      - torch==2.8.0
       - scikit-learn==1.9.1
 
-      - torch
       - openai-whisper
       - noisereduce
       - sentence-transformers

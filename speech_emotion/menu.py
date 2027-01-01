@@ -57,7 +57,7 @@ def describe_model(model, backend):
 
 def choose_model(model, backend):
     print('\n  1) Bundled model')
-    print('  2) A TensorFlow SavedModel bundle directory')
+    print('  2) A PyTorch model bundle directory')
     print('  3) A custom backend, as module:factory')
     answer = ask('Number, or blank to go back: ')
     if answer == '1':
