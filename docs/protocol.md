@@ -138,6 +138,8 @@ Checks run afterwards, with a plain average of the three encoders (`speaker_chec
 | Scaled from calm and neutral clips only | 65.6% |
 | Training labels shuffled | 10.1% |
 
+Adding the other five corpora to the training data was also tried, on two of the five folds, using validation actors only. It lowered accuracy from 87.6% to 83.5% with speaker scaling, and from 79.2% to 74.3% without it (there, each corpus was centred first). It was left out.
+
 Each RAVDESS actor has the same balanced set of emotions, so the average of their clips is a good neutral point. Speaker scaling gains from that balance, and the two single-mood rows show what happens without it.
 
 Four groups of clips in the corpora are exact duplicates. None crosses speakers. Three are CREMA-D pairs with different emotion labels, an error in that dataset.
