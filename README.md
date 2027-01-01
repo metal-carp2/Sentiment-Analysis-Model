@@ -1,4 +1,4 @@
-# Speech Emotion Sessions
+# Speech Emotion Session
 
 An installable terminal application for separate recording sessions of up to one minute, with an emotion timeline and end-of-session report. Processing runs locally. The bundled model is experimental: held-out accuracy is **32.3%**, so reports are estimates, not reliable measurements of feelings.
 
