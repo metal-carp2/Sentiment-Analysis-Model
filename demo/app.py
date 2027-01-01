@@ -24,7 +24,8 @@ WARMUP = (('angry', 'I have been waiting for three weeks!'), ('happy', 'That is 
           ('sad', 'It was a gift, and it arrived broken.'), ('calm', 'There is no rush, take your time.'),
           ('fear', 'Someone used my card, what do I do?'), ('surprise', 'Wait, you charged me twice?'),
           ('disgust', 'This smells awful, I want it gone.'), ('neutral', 'My order number is four five two one.'),
-          ('angry', 'Nobody ever calls me back!'), ('happy', 'Perfect, that fixed it!'))
+          ('angry', 'Nobody ever calls me back!'), ('happy', 'Perfect, that fixed it!'),
+          ('sad', 'I was really looking forward to it.'), ('calm', 'Thanks, I can wait for the new one.'))
 
 
 @st.cache_resource(show_spinner=False)
@@ -37,10 +38,10 @@ def models():
     return found
 
 
-def read(source):
+def read(source, longest=LONGEST):
     audio, rate = sf.read(source, dtype='float32', always_2d=True)
     audio = audio.mean(1)
-    return (audio if rate == RATE else librosa.resample(audio, orig_sr=rate, target_sr=RATE))[:LONGEST*RATE]
+    return (audio if rate == RATE else librosa.resample(audio, orig_sr=rate, target_sr=RATE))[:longest*RATE]
 
 
 def speak(words, key):
@@ -115,14 +116,16 @@ def example():
 
 def warmup():
     with st.expander('Optional: let it learn your voice first'):
-        st.write('Read these ten lines in one recording and act out each mood. Pause for a second between lines. '
+        st.write('Read these twelve lines in one recording and act out each mood. Pause for a second between lines. '
                  'Then the model compares you with yourself instead of with strangers.')
         st.table(pd.DataFrame(WARMUP, columns=['Mood', 'Line']))
-        clip = st.audio_input('Record the ten lines', key=f"warm{st.session_state.round}")
+        clip = st.audio_input('Record the twelve lines', key=f"warm{st.session_state.round}")
         if clip and (name := hashlib.sha256(clip.getvalue()).hexdigest()) != st.session_state.get('warm_done'):
-            x = hear(read(io.BytesIO(clip.getvalue())), longest=12)
+            x = hear(read(io.BytesIO(clip.getvalue()), longest=90), longest=len(WARMUP))
             st.session_state.warm_done = name
             st.session_state.voice = x
+            if x is None:
+                st.warning('I could not hear any speech. Check the microphone and try again.')
         if st.session_state.voice is not None:
             count = len(st.session_state.voice)
             if count >= ENOUGH:

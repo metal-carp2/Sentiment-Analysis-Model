@@ -13,6 +13,13 @@ class DemoTests(unittest.TestCase):
         self.assertAlmostEqual(times[0][0], 1, delta=.1)
         self.assertEqual(phrases(np.zeros(5*RATE, np.float32)), ([], []))
 
+    def test_quiet_lines_survive_a_loud_one(self):
+        t = np.arange(RATE)/RATE
+        voice, rng = np.sin(2*np.pi*220*t), np.random.default_rng(0)
+        parts = [np.concatenate([level*voice, np.zeros(RATE)]) for level in (.9, .01, .2)]
+        audio = np.concatenate(parts)+rng.normal(size=6*RATE)*3e-4
+        self.assertEqual(len(phrases(audio.astype(np.float32))[1]), 3)
+
     def test_long_speech_is_split_to_six_seconds(self):
         t = np.arange(14*RATE)/RATE
         clips = phrases(np.sin(2*np.pi*220*t).astype(np.float32)*.3)[1]

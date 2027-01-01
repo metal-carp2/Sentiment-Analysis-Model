@@ -126,8 +126,13 @@ def phrases(audio, pause=.5, longest=6., shortest=.6):
     """Cut a 16 kHz recording at its pauses. Returns (start, end) seconds and the prepared clips."""
     if len(audio) < shortest*RATE or np.abs(audio).max() < 2e-3:
         return [], []
+    # Compare with the quiet parts of the recording, not its loudest shout, or soft lines are lost.
+    level = librosa.feature.rms(y=audio, frame_length=1024, hop_length=256)[0]
+    floor = np.percentile(level, 10)
+    loud = level > max(3*floor, .003*level.max(), 1e-3) if floor < .1*level.max() else level > 0
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], loud, [0]])))*256
     spans = []
-    for start, end in librosa.effects.split(audio, top_db=35):
+    for start, end in edges.reshape(-1, 2).clip(0, len(audio)):
         if spans and start-spans[-1][1] < pause*RATE:
             spans[-1][1] = int(end)
         else:
