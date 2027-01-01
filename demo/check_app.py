@@ -40,7 +40,7 @@ def main():
         page.toggle[0].set_value(now)
         page.button(key=f'answer{caller}').click().run()
         assert not page.exception, page.exception
-        print(f'Caller {caller+1}, {"live" if now else "saved"}:', [(m.value, m.delta) for m in page.metric], page.chat_message[1].markdown[0].value, '|', page.caption[-1].value, f'({time.time()-start:.1f}s)')
+        print(f'Caller {caller+1}, {"live" if now else "saved"}:', [(m.value, m.delta) for m in page.metric], 'without:', page.chat_message[1].markdown[0].value, '| with:', page.chat_message[2].markdown[0].value, f'({time.time()-start:.1f}s)')
     print('highest memory in GB', {k: round(v, 2) for k, v in peak.items()})
     assert {'words', 'emotion', 'reply', 'say'} <= set(peak) and max(peak.values()) < LIMIT
 
