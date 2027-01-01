@@ -61,8 +61,8 @@ def chart(p):
     data = pd.DataFrame({'emotion': ALL, 'score': p})
     bars = alt.Chart(data).mark_bar(color='#257de0', cornerRadiusEnd=4, height=14).encode(
         x=alt.X('score', title=None, axis=alt.Axis(format='%', grid=False, tickCount=3), scale=alt.Scale(domain=[0, 1])),
-        y=alt.Y('emotion', title=None, sort='-x'), tooltip=['emotion', alt.Tooltip('score', format='.0%')])
-    st.altair_chart(bars.properties(height=190), width='stretch')
+        y=alt.Y('emotion', title=None, sort='-x', axis=alt.Axis(labelOverlap=False)), tooltip=['emotion', alt.Tooltip('score', format='.0%')])
+    st.altair_chart(bars.properties(height=210), width='stretch')
 
 
 def hear(audio, longest=MOST):
@@ -110,6 +110,7 @@ def example():
                 mark = 'correct' if ALL[p.argmax()] == truth else f'the actor was {truth}'
                 st.metric(title, ALL[p.argmax()].capitalize(), mark, delta_color='off', delta_arrow='off')
                 chart(p)
+        st.caption(f'The agent was told that the caller needs help and sounds {ALL[after.argmax()]}. It answers:')
         st.chat_message('assistant').write(reply)
         speak(reply, key)
 

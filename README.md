@@ -93,6 +93,16 @@ Calls lose most of the high and low sound. I passed the same clips through a sim
 
 These are still acted clips. The simulation leaves out background noise, echo and dropped audio, and real callers are mostly calm, which is the case where speaker scaling does badly.
 
+## Demo
+
+[demo/app.py](demo/app.py) is a Streamlit page that acts out a support call. It first plays a RAVDESS actor the demo model never trained on, names the emotion and lets the agent answer out loud. Then you call: you speak first, and the agent replies to your words and your tone.
+
+The demo uses Whisper alone, which scores 83.1% on strangers and 88.9% once scaled to the speaker. You can read twelve short lines before the call so it learns your voice. Ten phrases from a speaker give 85.4%, and five give 79.3%, worse than no scaling, so it waits for ten.
+
+Whisper base turns speech into text, [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies, and the browser reads them aloud. The agent is a small model with no access to real orders, and it sometimes asks for something twice.
+
+To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file and Python 3.12. It fits the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
+
 ## Limits
 
 - All six corpora are acted speech. Real calls will be harder.
@@ -185,6 +195,7 @@ On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once feature
 ## Code
 
 - `research/`: the cross-corpus study. `voting.py` is corpus voting, `transfer.py` and `rehearsal.py` the two earlier methods, `metrics.py` the promise gap and kept coverage, `benchmark.py` the fine-tuned RAVDESS models, `speaker.py` and `ensemble.py` the combined model and speaker scaling.
+- `demo/`: the support call demo. `voice.py` is the emotion model, `agent.py` the speech to text and replies, `app.py` the page. `research/export_demo.py` fits its classifier.
 - `docs/`: the study plan, related work, saved results and figures.
 - `speech_emotion/`: the installed package and the only code shipped in the wheel. `cli.py` defines the `emotion-session` commands, `menu.py` the interactive menu, `sessions.py` the backend-independent analysis and reporting, `models.py` the shared preprocessing and prediction, and `network.py` the PyTorch network and its file format.
 - `live_emotion.py`: bounded microphone buffer, quiet-window gating, and WAV replay.
