@@ -78,3 +78,23 @@ Means over five seeds, in `rehearsal.json`. All rows use per-corpus scaling and 
 - Without adaptation, crossed cut-offs reach 0.478 kept coverage on RAVDESS against 0.250 for home cut-offs, but lose on TESS (0.406 against 0.731).
 
 Likely reason: difficulty differs more between corpora than two rehearsals can show. Probes trained on TESS alone score 51% on RAVDESS, against 67% for probes trained on both sources, so rehearsal is too pessimistic there. Nothing tested scores above about 47% on CREMA-D, so rehearsal is too optimistic there. With three corpora only two rehearsals are possible.
+
+### Third method: corpus voting (1 January 2027)
+
+Written before any score was computed on the three corpora added here: EmoDB 2.0 (German, 10 speakers, the 535 clips marked gold standard), MESS (English, 6 speakers) and AlbEmo (Albanian, 10 speakers). Only the six shared emotions are used. MESS has three of them, because its fourth, calm, is not neutral.
+
+With six corpora, each target has five sources and so five rehearsals instead of two. Adaptation is dropped because it failed above. Settings are fixed in advance.
+
+1. Standardize each corpus with its own unlabelled clips.
+2. Train one joint probe on all sources. It makes the prediction.
+3. Train one expert probe per source corpus. None has heard the target.
+4. Vote share: the average probability the experts give to the joint prediction, counting only experts whose corpus contains that emotion.
+5. Leave out each source in turn, repeat steps 2 to 4 on it, and fit a logistic model of whether the joint prediction is right. Inputs: joint confidence, vote share, and the vote share averaged over the whole corpus, which is a label-free sign of how hard that corpus is. Corpora count equally.
+6. Cut-offs come from rehearsal scores made by a logistic model that did not see that corpus.
+
+Compared with home cut-offs, and with crossed cut-offs from the same five rehearsals with corpora counting equally. Five seeds.
+
+- H5: corpus voting has higher kept coverage than both, on at least two of the three new corpora.
+- H6: averaging the joint probe with the experts gives higher recall than the joint probe alone on at least two of the three new corpora.
+
+Results on RAVDESS, CREMA-D and TESS are also reported, but those corpora were already used for the two methods above and do not count towards H5 or H6.
