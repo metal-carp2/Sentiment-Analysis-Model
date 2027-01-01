@@ -18,17 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from research.corpora import SHARED, build
 from research.features import extract
-from research.metrics import keep_promises, normalized_aurc, recall
+from research.metrics import keep_promises, kept_coverage, normalized_aurc, recall
 from research.transfer import CORPORA, divide, probe, scale_by, score
 
 BANDS = ((1, 5), (5, 9), (9, 13))
 ROUNDS = 2
-
-
-def kept_coverage(result, slack=.02):
-    """Share of clips answered, counting only promises that were kept."""
-    return float(np.mean([r['coverage'] if r['delivered'] is not None and r['delivered'] >= r['promise']-slack else 0.
-                          for r in result['rows']]))
 
 
 def agreed(views):

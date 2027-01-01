@@ -10,12 +10,12 @@ from research.corpora import build
 from research.training import batches, collate, device
 
 
-def extract(root, size=16):
+def extract(root, size=16, extra=False):
     from transformers import WavLMModel
-    path = Path(root)/'wavlm-features.npy'
+    path = Path(root)/('wavlm-features-extra.npy' if extra else 'wavlm-features.npy')
     if path.exists():
         return np.load(path, mmap_mode='r')
-    clips = build(root)['clips']
+    clips = build(root, extra)['clips']
     model = WavLMModel.from_pretrained(Path(root)/'wavlm-base-plus').to(device()).eval()
     out = None
     for group in batches([len(c) for c in clips], size):
@@ -37,4 +37,4 @@ def extract(root, size=16):
 
 
 if __name__ == '__main__':
-    print(extract(sys.argv[1]).shape)
+    print(extract(sys.argv[1], extra='--extra' in sys.argv).shape)

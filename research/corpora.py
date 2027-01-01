@@ -1,5 +1,5 @@
-"""Index RAVDESS, CREMA-D and TESS and load their audio."""
-import re
+"""Index the speech corpora and load their audio."""
+import csv
 import zipfile
 from pathlib import Path
 import numpy as np
@@ -11,6 +11,32 @@ SHARED = ('angry', 'disgust', 'fear', 'happy', 'neutral', 'sad')
 ALL = SHARED+('surprise', 'calm')
 RAVDESS = {'01': 'neutral', '02': 'calm', '03': 'happy', '04': 'sad', '05': 'angry', '06': 'fear', '07': 'disgust', '08': 'surprise'}
 CREMA = {'SAD': 'sad', 'ANG': 'angry', 'DIS': 'disgust', 'FEA': 'fear', 'HAP': 'happy', 'NEU': 'neutral'}
+
+EMODB = {'anger': 'angry', 'disgust': 'disgust', 'fear': 'fear', 'happiness': 'happy', 'neutral': 'neutral', 'sadness': 'sad', 'boredom': 'boredom'}
+MESS = {'A': 'angry', 'C': 'calm', 'H': 'happy', 'S': 'sad'}
+ALBEMO = {**EMODB, 'surprise': 'surprise'}
+
+
+def table(path):
+    with open(path, encoding='utf-8-sig', newline='') as source:
+        return list(csv.DictReader(source))
+
+
+def index_extra(root):
+    """EmoDB gold-standard clips, MESS and AlbEmo, in the same form as index()."""
+    raw, rows = Path(root)/'raw', []
+    emodb = raw/'emodb/emodb_2.0'
+    files = {r['file']: r for r in table(emodb/'db.files.csv')}
+    for part in ('train', 'test'):
+        for r in table(emodb/f'db.emotion.categories.{part}.gold_standard.csv'):
+            about = files[r['file']]
+            rows.append((emodb/r['file'], 'emodb', f"emodb:{about['speaker']}", f"emodb:{about['transcription']}", EMODB[r['emotion']]))
+    for path in sorted((raw/'mess').glob('*.wav')):
+        rows.append((path, 'mess', f'mess:{path.stem[1:3]}', f'mess:{path.stem[3:6]}', MESS[path.stem[0]]))
+    albemo = raw/'albemo/albemo'
+    for r in table(albemo/'manifest.csv'):
+        rows.append((albemo/r['filename'], 'albemo', f"albemo:{r['speaker']}", f"albemo:{r['sentence']}", ALBEMO[r['emotion_en']]))
+    return rows
 
 
 def index(root):
@@ -44,11 +70,11 @@ def load(path, seconds=6):
     return (y-y.mean())/(y.std()+1e-7)*.05
 
 
-def build(root):
+def build(root, extra=False):
     """Load everything once and cache it. Returns a dict of arrays plus the clips."""
-    cache = Path(root)/'clips.npz'
+    cache = Path(root)/('clips-extra.npz' if extra else 'clips.npz')
     if not cache.exists():
-        rows = index(root)
+        rows = (index_extra if extra else index)(root)
         clips = Parallel(n_jobs=5)(delayed(load)(r[0]) for r in rows)
         good = [i for i, c in enumerate(clips) if len(c) >= RATE//4 and np.isfinite(c).all()]
         lengths = np.array([len(clips[i]) for i in good])
@@ -65,8 +91,8 @@ def build(root):
 if __name__ == '__main__':
     import collections
     import sys
-    data = build(sys.argv[1])
-    for corpus in ('ravdess', 'crema', 'tess'):
+    data = build(sys.argv[1], '--extra' in sys.argv)
+    for corpus in dict.fromkeys(data['corpus'].tolist()):
         mask = data['corpus'] == corpus
         print(corpus, mask.sum(), 'clips', len(set(data['speaker'][mask])), 'speakers',
               f"{data['lengths'][mask].mean()/RATE:.1f}s mean", dict(collections.Counter(data['emotion'][mask].tolist())))

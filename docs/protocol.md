@@ -98,3 +98,21 @@ Compared with home cut-offs, and with crossed cut-offs from the same five rehear
 - H6: averaging the joint probe with the experts gives higher recall than the joint probe alone on at least two of the three new corpora.
 
 Results on RAVDESS, CREMA-D and TESS are also reported, but those corpora were already used for the two methods above and do not count towards H5 or H6.
+
+### Outcome of the third method
+
+Means over five seeds, in `voting.json`.
+
+| Unseen corpus | Recall: joint / blended | Kept coverage: home | crossed | voting |
+| --- | --- | --- | --- | --- |
+| EmoDB (new) | 0.821 / 0.817 | 0.812 | 0.709 | 0.640 |
+| MESS (new) | 0.752 / 0.757 | 0.726 | 0.676 | 0.645 |
+| AlbEmo (new) | 0.574 / 0.597 | 0.088 | 0.082 | 0.311 |
+| RAVDESS | 0.685 / 0.688 | 0.250 | 0.250 | 0.250 |
+| CREMA-D | 0.521 / 0.515 | 0.000 | 0.001 | 0.016 |
+| TESS | 0.757 / 0.775 | 0.731 | 0.639 | 0.629 |
+
+- H5 fails. Voting wins on one new corpus of three, AlbEmo, where it wins on all five seeds.
+- H6 passes on two of three, MESS and AlbEmo. The gains are 0.5 and 2.3 points, so the MESS result is small.
+
+Not predicted in advance: averaged over all six corpora, voting keeps 73% of its promises against 56% for home cut-offs, and the promise gap falls from 0.053 to 0.024. It answers 60% of clips against 76%. It helps where home cut-offs break and costs coverage where they already hold. RAVDESS is not helped at all.

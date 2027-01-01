@@ -29,25 +29,33 @@ def normalized_aurc(confidence, correct):
     return float((aurc(confidence, correct)-best)/(risk-best)) if risk > best else 0.
 
 
-def cutoff(confidence, correct, promise, least=20):
+def cutoff(confidence, correct, promise, least=20, weight=None):
     """Lowest cut-off whose accepted calibration clips reach the promised accuracy.
 
-    Returns infinity, meaning never answer, if no cut-off keeps the promise.
+    Returns infinity, meaning never answer, if no cut-off keeps the promise. Weights let
+    corpora of different sizes count equally.
     """
     order = np.argsort(-confidence, kind='stable')
     ranked = confidence[order]
-    accuracy = np.cumsum(correct[order])/np.arange(1, len(order)+1)
+    w = np.ones(len(order)) if weight is None else weight[order]
+    accuracy = np.cumsum(correct[order]*w)/np.cumsum(w)
     last_of_tie = np.append(ranked[1:] != ranked[:-1], True)
     good = np.flatnonzero((accuracy >= promise) & last_of_tie & (np.arange(1, len(order)+1) >= least))
     return float(ranked[good[-1]]) if len(good) else float('inf')
 
 
 def keep_promises(calibration, target, promises=PROMISES):
-    """calibration and target are (confidence, correct) pairs."""
+    """calibration and target are (confidence, correct) pairs; calibration may add weights."""
     rows = []
     for promise in promises:
-        accepted = target[0] >= cutoff(*calibration, promise)
+        accepted = target[0] >= cutoff(*calibration[:2], promise, weight=calibration[2] if len(calibration) > 2 else None)
         delivered = float(target[1][accepted].mean()) if accepted.any() else None
         rows.append({'promise': promise, 'delivered': delivered, 'coverage': float(accepted.mean()),
                      'gap': max(0., promise-delivered) if delivered is not None else 0.})
     return {'gap': float(np.mean([r['gap'] for r in rows])), 'coverage': float(np.mean([r['coverage'] for r in rows])), 'rows': rows}
+
+
+def kept_coverage(result, slack=.02):
+    """Share of clips answered, counting only promises that were kept."""
+    return float(np.mean([r['coverage'] if r['delivered'] is not None and r['delivered'] >= r['promise']-slack else 0.
+                          for r in result['rows']]))
