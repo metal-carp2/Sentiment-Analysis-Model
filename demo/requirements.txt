@@ -1,0 +1,10 @@
+# For Streamlit Community Cloud (Linux, Python 3.12). Streamlit reads this file because it sits next to app.py.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.8.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38/llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+streamlit==1.69.0
+faster-whisper==1.2.1
+transformers==4.57.6
+numpy==1.26.4
+librosa==0.10.2.post1
+soundfile==0.13.1
+joblib

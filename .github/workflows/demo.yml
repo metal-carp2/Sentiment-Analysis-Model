@@ -1,0 +1,23 @@
+name: demo
+on:
+  workflow_dispatch:
+  push:
+    paths: ['demo/**', 'research/corpora.py', 'research/models.py', 'samples/**', '.github/workflows/demo.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    # Same limits as Streamlit Community Cloud: 2.7 GB of memory and two cores.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q uv && uv pip install --system -q -r demo/requirements.txt
+      - run: python -m unittest tests.test_demo -v
+      - name: Models
+        run: sudo systemd-run --scope -q -p MemoryMax=2700M -p MemorySwapMax=0 -p CPUQuota=200% --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "HOME=$HOME" OMP_NUM_THREADS=2 python -W ignore -u demo/check.py
+      - name: App
+        run: sudo systemd-run --scope -q -p MemoryMax=2700M -p MemorySwapMax=0 -p CPUQuota=200% --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "HOME=$HOME" OMP_NUM_THREADS=2 python -W ignore -u demo/check_app.py

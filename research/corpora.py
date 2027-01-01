@@ -63,7 +63,10 @@ def index(root):
 
 def load(path, seconds=6):
     """Mono 16 kHz, silence trimmed, one loudness for every corpus."""
-    y, _ = librosa.load(path, sr=RATE, mono=True)
+    return prepare(librosa.load(path, sr=RATE, mono=True)[0], seconds)
+
+
+def prepare(y, seconds=6):
     trimmed, _ = librosa.effects.trim(y, top_db=30)
     y = trimmed if len(trimmed) >= RATE//4 else y
     y = y[:seconds*RATE]

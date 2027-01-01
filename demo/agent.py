@@ -1,0 +1,54 @@
+"""The support agent: speech to text, and a small language model that answers."""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from demo.voice import RATE
+
+LLM = {'repo_id': 'Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'filename': 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+       'revision': '9217f5db79a29953eb74d5343926648285ec7e67'}
+EARS = {'repo_id': 'Systran/faster-whisper-base.en', 'revision': '3d3d5dee26484f91867d81cb899cfcf72b96be6c'}
+
+RULES = ('You are Sam, a phone support agent for an online store. You are on a live call and your words are read aloud. '
+         'Reply with one or two short sentences, then ask exactly one question that helps solve the problem, such as the order number, '
+         'what arrived, or when it was due. Do not repeat a question the caller has answered. Never say you have already done something, '
+         'because you cannot see any orders. No lists, no emoji.')
+TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to the fix.',
+        'disgust': 'The caller sounds fed up. Apologise once and get to the fix.',
+        'fear': 'The caller sounds worried. Reassure them first.',
+        'sad': 'The caller sounds upset. Be gentle and kind first.',
+        'surprise': 'The caller sounds surprised. Explain things clearly.',
+        'happy': 'The caller sounds happy. Be warm and upbeat.',
+        'calm': 'The caller sounds calm. Be friendly and efficient.',
+        'neutral': 'The caller sounds neutral. Be friendly and efficient.'}
+
+
+class Agent:
+    def __init__(self, llm=LLM):
+        from faster_whisper import WhisperModel
+        from huggingface_hub import hf_hub_download, snapshot_download
+        from llama_cpp import Llama
+        self.llm = Llama(hf_hub_download(**llm), n_ctx=2048, n_threads=2, verbose=False)
+        self.ears = WhisperModel(snapshot_download(**EARS), device='cpu', compute_type='int8', cpu_threads=2)
+
+    def transcribe(self, audio):
+        """Words in a 16 kHz recording."""
+        parts, _ = self.ears.transcribe(audio, beam_size=1, language='en', condition_on_previous_text=False)
+        return ' '.join(p.text.strip() for p in parts)
+
+    def reply(self, turns, emotion):
+        """Answer the last turn. Turns are (who, words) with who either 'user' or 'assistant'."""
+        chat = [{'role': 'system', 'content': f'{RULES} {TONE.get(emotion, "")}'.strip()}]
+        chat += [{'role': who, 'content': words} for who, words in turns[-8:]]
+        out = self.llm.create_chat_completion(chat, max_tokens=80, temperature=0, repeat_penalty=1.1)
+        return finish(out['choices'][0]['message']['content'])
+
+
+def finish(text):
+    """Spoken text on one line, ending at the first question or a whole sentence."""
+    text = ' '.join(re.sub(r'[*#_`]', '', text).split())
+    if '?' in text:
+        return text[:text.index('?')+1]
+    end = max(text.rfind('.'), text.rfind('!'))
+    return text[:end+1] if end > 0 else text
