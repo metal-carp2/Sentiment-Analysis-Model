@@ -16,7 +16,7 @@ import pandas as pd
 import soundfile as sf
 import streamlit as st
 from demo.agent import Agent
-from demo.voice import ALL, ENOUGH, RATE, Judge, Listener, download, phrases, profile
+from demo.voice import ALL, RATE, Judge, Listener, download, phrases
 
 LONGEST, MOST = 30, 6  # seconds and phrases read per turn, to keep replies quick on a small server
 CLIPS = {'Angry': ('03-01-05-01-01-01-01.wav', 'angry'), 'Happy': ('03-01-03-01-01-01-01.wav', 'happy'), 'Neutral': ('03-01-01-01-01-01-01.wav', 'neutral')}
@@ -78,11 +78,11 @@ def hear(audio, longest=MOST):
     return x
 
 
-def answer(turns, emotion):
+def answer(turns, emotion, changed):
     with st.spinner('The agent is thinking'):
         _, _, agent, lock = models()
         with lock:
-            return agent.reply(turns, emotion)
+            return agent.reply(turns, emotion, changed)
 
 
 def example():
@@ -95,44 +95,45 @@ def example():
     if st.button('Run the example', type='primary'):
         x = hear(read(ROOT/'samples'/file))
         _, judge, _, _ = models()
-        saved = judge.saved
-        known = saved['example_count'], saved['example_mean'], saved['example_variance']
-        before, after = judge(x).mean(0), judge(x, known).mean(0)
-        said = ALL[after.argmax()]
-        reply = answer([('user', 'Hello? I need some help.')], said)
+        before = judge.stranger(x).mean(0)
+        after = judge(np.concatenate([judge.saved['example_features'], x]))[-len(x):].mean(0)
+        reply = answer([('user', 'Hello? I need some help.')], ALL[after.argmax()], True)
         st.session_state.example = choice, before, after, reply, str(time.time())
     done = st.session_state.get('example')
     if done and done[0] == choice:
         _, before, after, reply, key = done
         left, right = st.columns(2)
-        for side, title, p in ((left, 'As a stranger', before), (right, 'Adjusted to this speaker', after)):
+        for side, title, p in ((left, 'First time hearing them', before), (right, 'After 12 of their other clips', after)):
             with side:
                 mark = 'correct' if ALL[p.argmax()] == truth else f'the actor was {truth}'
-                st.metric(title, ALL[p.argmax()].capitalize(), mark, delta_color='off', delta_arrow='off')
+                st.metric(title, f'{ALL[p.argmax()].capitalize()}, {p.max():.0%}', mark, delta_color='off', delta_arrow='off')
                 chart(p)
         st.caption(f'The agent was told that the caller needs help and sounds {ALL[after.argmax()]}. It answers:')
         st.chat_message('assistant').write(reply)
         speak(reply, key)
 
 
+def learn(x):
+    """Add phrases to what the model knows of this caller, and score them in that light."""
+    state = st.session_state
+    state.voice = x if state.voice is None else np.concatenate([state.voice, x])
+    return models()[1](state.voice)[-len(x):].mean(0)
+
+
 def warmup():
-    with st.expander('Optional: let it learn your voice first'):
-        st.write('Read these twelve lines in one recording and act out each mood. Pause for a second between lines. '
-                 'Then the model compares you with yourself instead of with strangers.')
+    with st.expander('Optional: give it a head start on your voice'):
+        st.write('The model adapts to you as you talk. To speed that up, read these lines in one recording and act out each mood. '
+                 'Pause for a second between lines.')
         st.table(pd.DataFrame(WARMUP, columns=['Mood', 'Line']))
         clip = st.audio_input('Record the twelve lines', key=f"warm{st.session_state.round}")
         if clip and (name := hashlib.sha256(clip.getvalue()).hexdigest()) != st.session_state.get('warm_done'):
             x = hear(read(io.BytesIO(clip.getvalue()), longest=90), longest=len(WARMUP))
             st.session_state.warm_done = name
-            st.session_state.voice = x
             if x is None:
                 st.warning('I could not hear any speech. Check the microphone and try again.')
-        if st.session_state.voice is not None:
-            count = len(st.session_state.voice)
-            if count >= ENOUGH:
-                st.success(f'Heard {count} lines. The call below is now adjusted to your voice.')
             else:
-                st.warning(f'Heard {count} separate lines and {ENOUGH} are needed. Try again with longer pauses.')
+                learn(x)
+                st.success(f'Heard {len(x)} lines.')
 
 
 def call():
@@ -140,14 +141,15 @@ def call():
     st.header('2. Now you call')
     st.write('You are a customer of an online store, and you speak first. Try: a parcel that never came, a double charge, or something that arrived broken.')
     warmup()
-    ready = state.voice is not None and len(state.voice) >= ENOUGH
-    st.caption('Adjusted to your voice.' if ready else 'You are a new caller, so the model treats you as a stranger.')
+    heard = 0 if state.voice is None else len(state.voice)
+    st.caption(f'Adapting to your voice: {heard} phrase{"" if heard == 1 else "s"} heard so far.' if heard else 'The model has not heard you yet. It adapts to your voice from your first sentence.')
     for i, turn in enumerate(state.turns):
         with st.chat_message(turn['who']):
             st.write(turn['words'])
             if 'p' in turn:
                 with st.popover(f"Sounded {ALL[turn['p'].argmax()]} ({turn['p'].max():.0%})"):
                     chart(turn['p'])
+                    st.caption(f"Without adapting to you: {ALL[turn['alone'].argmax()]} ({turn['alone'].max():.0%}).")
             elif i == len(state.turns)-1:
                 speak(turn['words'], turn['key'])
     clip = st.audio_input('Speak to the agent', key=f"call{state.round}-{len(state.turns)}")
@@ -160,15 +162,16 @@ def call():
         if not words:
             st.warning('I could not hear any speech. Check the microphone and try again.')
             return
-        p = judge(x, profile(state.voice) if ready else None).mean(0)
+        p, before = learn(x), [t['p'].argmax() for t in state.turns if 'p' in t]
         turns = [(t['who'], t['words']) for t in state.turns]+[('user', words)]
-        reply = answer(turns, ALL[p.argmax()])
-        state.turns += [{'who': 'user', 'words': words, 'p': p},
+        reply = answer(turns, ALL[p.argmax()], not before or before[-1] != p.argmax())
+        state.turns += [{'who': 'user', 'words': words, 'p': p, 'alone': judge.stranger(x).mean(0)},
                         {'who': 'assistant', 'words': reply, 'key': str(time.time())}]
         state.took = time.time()-start
         st.rerun()
     if state.turns:
         st.caption(f'The last reply took {state.took:.1f} seconds.')
+    if state.turns or heard:
         if st.button('Hang up and start over'):
             state.turns, state.voice, state.round = [], None, state.round+1
             st.rerun()
@@ -179,9 +182,9 @@ def main():
     for name, value in (('turns', []), ('voice', None), ('round', 0)):
         st.session_state.setdefault(name, value)
     st.title('A support agent that hears how you sound')
-    scores = json.loads((ROOT/'docs/demo.json').read_text(encoding='utf-8'))
+    scores = json.loads((ROOT/'docs/live.json').read_text(encoding='utf-8'))
     st.caption(f"Research demo. On acted speech from people it never heard, the voice model names the right emotion out of eight "
-               f"{scores['none']:.0%} of the time, or {scores['60']:.0%} once it knows the speaker. Real callers are harder. "
+               f"{scores['calls']['mixed']['stranger']['all']:.0%} of the time, or {scores['calls']['mixed']['adapted']['all']:.0%} when it adapts during the call. Real callers are harder. "
                'Your recordings go to the server running this page and are not saved. The store and the agent are not real.')
     models()
     example()

@@ -36,7 +36,7 @@ def main():
         page.button[0].click().run()
         assert not page.exception, page.exception
         print(mood, [(m.label, m.value) for m in page.metric], page.chat_message[0].markdown[0].value, f'{time.time()-start:.1f}s')
-        assert [m.value for m in page.metric] == [mood, mood]
+        assert all(m.value.startswith(mood) for m in page.metric) and len(page.metric) == 2
     for name, clips in (('warm0', files*4), ('call0-0', files[2:]), ('call0-2', files[1:2])):
         given[name] = recording(clips)
         start = time.time()
@@ -44,10 +44,11 @@ def main():
         assert not page.exception, page.exception
         print(name, [m.markdown[0].value for m in page.chat_message[1:]], [s.value for s in page.success], f'{time.time()-start:.1f}s')
     turns = page.session_state['turns']
-    assert [t['who'] for t in turns] == ['user', 'assistant']*2 and len(page.success) == 1
+    assert [t['who'] for t in turns] == ['user', 'assistant']*2
+    assert len(page.session_state['voice']) >= 14
     print('heard', [(t['words'], float(t['p'].max())) for t in turns if 'p' in t])
     page.button[1].click().run()
-    assert not page.exception and not page.session_state['turns']
+    assert not page.exception and not page.session_state['turns'] and page.session_state['voice'] is None
     memory()
 
 

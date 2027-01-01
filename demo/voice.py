@@ -21,7 +21,6 @@ from research.models import WavLMClassifier
 WEIGHTS = 'https://huggingface.co/openai/whisper-large-v3/resolve/06f233fe06e710322aca913c1bc4249a0d71fce1/model.safetensors'
 LAYERS = range(11, 22)  # the middle third, as in research/speaker.py
 CACHE = Path.home()/'.cache/speech-emotion'
-ENOUGH = 10  # below this many phrases, scaling to the speaker is not worth it
 
 
 def wanted(name):
@@ -148,24 +147,39 @@ def phrases(audio, pause=.5, longest=6., shortest=.6):
     return times, clips
 
 
-def profile(x):
-    return len(x), x.mean(0), x.var(0)
-
-
 class Judge:
-    """Two logistic regressions: one for strangers, one for features scaled to the speaker."""
+    """Emotion scores that adapt to one speaker while they talk, from the first phrase on.
 
-    def __init__(self, path=ROOT/'demo/emotions.npz'):
-        with np.load(path) as saved:
-            self.saved = {k: saved[k] for k in saved.files}
+    Averaging a caller's phrases to find their normal voice goes wrong when most of them share one
+    mood. So each phrase first gives up what its guessed emotion usually adds, and only the rest
+    counts as the speaker's own voice. Guesses and voice are then refined together.
+    """
 
-    def __call__(self, x, profile=None):
-        """Probabilities for each phrase. A profile is (phrases heard, their mean, their variance)."""
-        kind = 'none' if profile is None else 'speaker'
-        if profile is not None:
-            # Few clips give a poor spread estimate, so blend in the usual spread of the training actors.
-            count, mean, variance = profile
-            x = (x-mean)/(np.sqrt((count*variance+10*self.saved['typical']**2)/(count+10))+1e-5)
-        z = (x-self.saved[f'{kind}_mean'])/self.saved[f'{kind}_spread'] @ self.saved[f'{kind}_weight'].T+self.saved[f'{kind}_bias']
+    def __init__(self, saved=ROOT/'demo/emotions.npz'):
+        if not isinstance(saved, dict):
+            with np.load(saved) as file:
+                saved = {k: file[k] for k in file.files}
+        self.saved = saved
+        self.prior, self.rounds, self.trust = saved['settings']
+
+    def units(self, x):
+        return (x-self.saved['centre'])/self.saved['typical']
+
+    def score(self, u, kind):
+        z = u @ self.saved[f'{kind}_weight'].T+self.saved[f'{kind}_bias']
         p = np.exp(z-z.max(1, keepdims=True))
         return p/p.sum(1, keepdims=True)
+
+    def stranger(self, x):
+        """Each phrase on its own, knowing nothing about the speaker."""
+        return self.score(self.units(x), 'stranger')
+
+    def __call__(self, x):
+        """Every phrase heard so far from one speaker, each scored with all of them in mind."""
+        u, count = self.units(x), len(x)
+        first = p = self.score(u, 'stranger')
+        share = count/(count+self.trust)
+        for _ in range(int(self.rounds)):
+            voice = (u-p @ self.saved['emotions']).mean(0)*count/(count+self.prior)
+            p = share*self.score(u-voice, 'adapted')+(1-share)*first
+        return p

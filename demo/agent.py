@@ -27,6 +27,11 @@ TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to
         'neutral': 'The caller sounds neutral. Be friendly and efficient.'}
 
 
+OPENERS = {'angry': "I'm really sorry about this, and I want to get it sorted.", 'disgust': "I'm sorry, that's not good enough.",
+           'fear': "I understand the worry, and we'll work through it together.", 'sad': "I'm so sorry, that must be disappointing.",
+           'surprise': "I can see that was unexpected."}
+
+
 class Agent:
     def __init__(self, llm=LLM):
         from faster_whisper import WhisperModel
@@ -40,12 +45,24 @@ class Agent:
         parts, _ = self.ears.transcribe(audio, beam_size=1, language='en', condition_on_previous_text=False)
         return ' '.join(p.text.strip() for p in parts)
 
-    def reply(self, turns, emotion):
-        """Answer the last turn. Turns are (who, words) with who either 'user' or 'assistant'."""
+    def reply(self, turns, emotion, changed=True):
+        """Answer the last turn. Turns are (who, words) with who either 'user' or 'assistant'.
+
+        When the caller's mood has just changed, a fixed opening line acknowledges it.
+        """
         chat = [{'role': 'system', 'content': f'{RULES} {TONE.get(emotion, "")}'.strip()}]
         chat += [{'role': who, 'content': words} for who, words in turns[-8:]]
         out = self.llm.create_chat_completion(chat, max_tokens=80, temperature=0, repeat_penalty=1.1)
-        return finish(out['choices'][0]['message']['content'])
+        text = finish(out['choices'][0]['message']['content'])
+        return greet(text, emotion) if changed else text
+
+
+def greet(text, emotion):
+    """Put the opening line first, in place of the model's own stock apology."""
+    if emotion not in OPENERS:
+        return text
+    rest = re.sub(r"^((I'm|I am) (so |very |really )?sorry|I apologi[sz]e|I understand|Hello|Hi)\b[^.!?]*[.!]\s*", '', text)
+    return f'{OPENERS[emotion]} {rest or text}'
 
 
 def finish(text):

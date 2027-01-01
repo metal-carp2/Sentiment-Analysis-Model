@@ -97,9 +97,19 @@ These are still acted clips. The simulation leaves out background noise, echo an
 
 [demo/app.py](demo/app.py) is a Streamlit page that acts out a support call. It first plays a RAVDESS actor the demo model never trained on, names the emotion and lets the agent answer out loud. Then you call: you speak first, and the agent replies to your words and your tone.
 
-The demo uses Whisper alone, which scores 83.1% on strangers and 88.9% once scaled to the speaker. You can read twelve short lines before the call so it learns your voice. Ten phrases from a speaker give 85.4%, and five give 79.3%, worse than no scaling, so it waits for ten.
+It adapts to your voice while you talk. The usual way is to subtract a person's average clip, which fails when most of their clips share one mood: a calm caller's average is calm, so calm disappears. Here each phrase first gives up what its guessed emotion usually adds, and only the rest counts as the speaker's own voice. The guesses and the voice are refined together, from the first phrase on.
 
-Whisper base turns speech into text, [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies, and the browser reads them aloud. The agent is a small model with no access to real orders, and it sometimes asks for something twice.
+I tested this by playing 20 clips from each unheard RAVDESS actor in order and scoring each clip with only the clips so far. Whisper features only, settings picked on other actors, ten random orders per actor.
+
+| Order of the clips | No adapting | Average subtracted | This method |
+| --- | --- | --- | --- |
+| Mixed moods | 82.8% | 79.0% | **84.7%** |
+| 70% calm or neutral | 83.1% | 57.0% | 83.6% |
+| First eight calm or neutral | 82.3% | 55.5% | 83.4% |
+
+The gain over not adapting is clear only for mixed moods (95% interval 0.4 to 3.3 points). On the calm orders it is too small to call. What the method does reliably is avoid the collapse.
+
+Whisper base turns speech into text, [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies, and the browser reads them aloud. When the caller's mood changes, a fixed opening line acknowledges it. The agent is a small model with no access to real orders, and it sometimes asks for something twice.
 
 To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file and Python 3.12. It fits the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
 
@@ -195,7 +205,7 @@ On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once feature
 ## Code
 
 - `research/`: the cross-corpus study. `voting.py` is corpus voting, `transfer.py` and `rehearsal.py` the two earlier methods, `metrics.py` the promise gap and kept coverage, `benchmark.py` the fine-tuned RAVDESS models, `speaker.py` and `ensemble.py` the combined model and speaker scaling.
-- `demo/`: the support call demo. `voice.py` is the emotion model, `agent.py` the speech to text and replies, `app.py` the page. `research/export_demo.py` fits its classifier.
+- `demo/`: the support call demo. `voice.py` is the emotion model, `agent.py` the speech to text and replies, `app.py` the page. `research/live.py` tests the live adapting and fits the demo's classifier.
 - `docs/`: the study plan, related work, saved results and figures.
 - `speech_emotion/`: the installed package and the only code shipped in the wheel. `cli.py` defines the `emotion-session` commands, `menu.py` the interactive menu, `sessions.py` the backend-independent analysis and reporting, `models.py` the shared preprocessing and prediction, and `network.py` the PyTorch network and its file format.
 - `live_emotion.py`: bounded microphone buffer, quiet-window gating, and WAV replay.

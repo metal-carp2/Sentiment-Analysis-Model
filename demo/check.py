@@ -29,11 +29,11 @@ def main():
     start = time.time()
     x = listener([load(f).astype(np.float32) for f in files])
     print(f'{(time.time()-start)/len(files):.1f}s per phrase')
-    known = [judge.saved[f'example_{k}'] for k in ('count', 'mean', 'variance')]
-    for name, who in (('stranger', None), ('adjusted', known)):
-        p, study = judge(x, who), judge(judge.saved['sample_features'], who)
-        print(name, [(ALL[q.argmax()], round(float(q.max()), 2)) for q in p], 'largest change from the study', round(float(np.abs(p-study).max()), 3))
-        assert np.abs(p-study).max() < .1
+    study = judge.saved['sample_features']
+    for name, score in (('stranger', judge.stranger), ('adapted', lambda part: judge(np.concatenate([judge.saved['example_features'], part]))[-3:])):
+        p, change = score(x), np.abs(score(x)-score(study)).max()
+        print(name, [(ALL[q.argmax()], round(float(q.max()), 2)) for q in p], 'largest change from the study', round(float(change), 3))
+        assert change < .1
     start = time.time()
     print('words:', agent.transcribe(librosa.load(files[2], sr=RATE)[0]), f'{time.time()-start:.1f}s')
     for lines in CALLS:

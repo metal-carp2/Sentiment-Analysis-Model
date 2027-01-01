@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
-from demo.agent import TONE, finish
-from demo.voice import ALL, LAYERS, RATE, Judge, phrases, profile, wanted
+from demo.agent import OPENERS, TONE, finish, greet
+from demo.voice import ALL, LAYERS, RATE, Judge, phrases, wanted
 
 
 class DemoTests(unittest.TestCase):
@@ -28,18 +28,31 @@ class DemoTests(unittest.TestCase):
 
     def test_example_speaker_is_read_correctly(self):
         judge = Judge()
-        x = judge.saved['sample_features']
-        known = [judge.saved[f'example_{k}'] for k in ('count', 'mean', 'variance')]
-        for who in (None, known):
-            p = judge(x, who)
+        x, more = judge.saved['sample_features'], judge.saved['example_features']
+        for p in (judge.stranger(x), judge(x), judge(np.concatenate([more, x]))[-3:]):
             np.testing.assert_allclose(p.sum(1), 1, rtol=1e-5)
             self.assertEqual([ALL[i] for i in p.argmax(1)], ['neutral', 'happy', 'angry'])
 
-    def test_profile_removes_a_constant_shift_in_the_voice(self):
-        judge, rng = Judge(), np.random.default_rng(0)
-        x = judge.saved['example_mean']+rng.normal(size=(12, 2560))*judge.saved['typical']
-        shifted = x+rng.normal(size=2560)
-        np.testing.assert_allclose(judge(x, profile(x)), judge(shifted, profile(shifted)), atol=1e-4)
+    def test_adapting_finds_the_voice_under_a_one_sided_mood(self):
+        """Six calm phrases from a shifted voice: plain averaging would erase the calm, this should not."""
+        size, kinds, rng = 400, len(ALL), np.random.default_rng(0)
+        emotions = rng.normal(size=(kinds, size))
+        weight = emotions/size*4
+        bias = -(emotions**2).sum(1)/size*2
+        saved = {'centre': np.zeros(size), 'typical': np.ones(size), 'emotions': emotions, 'settings': np.array([1, 3, 0]),
+                 'stranger_weight': weight, 'stranger_bias': bias, 'adapted_weight': weight*3, 'adapted_bias': bias*3}
+        voice = rng.normal(size=size)*.7
+        calm = emotions[ALL.index('calm')]+voice+rng.normal(size=(6, size))*.3
+        judge = Judge(saved)
+        adapted = judge(calm)[:, ALL.index('calm')].mean()
+        averaged = judge.score(calm-calm.mean(0), 'adapted')[:, ALL.index('calm')].mean()
+        self.assertGreater(adapted, .9)
+        self.assertLess(averaged, .5)
+
+    def test_mood_changes_get_an_opening_line(self):
+        self.assertEqual(greet("I'm sorry to hear that. What is the order number?", 'angry'), OPENERS['angry']+' What is the order number?')
+        self.assertEqual(greet('What is the order number?', 'neutral'), 'What is the order number?')
+        self.assertEqual(greet('I understand.', 'sad'), OPENERS['sad']+' I understand.')
 
     def test_only_needed_whisper_layers_are_downloaded(self):
         self.assertTrue(wanted('model.encoder.conv1.weight'))

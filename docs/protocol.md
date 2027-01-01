@@ -144,4 +144,10 @@ Each RAVDESS actor has the same balanced set of emotions, so the average of thei
 
 Phone audio (`phone.json`): clips were cut to 300 to 3400 Hz at 8 kHz and passed through 8-bit mu-law. The mix of models was the one already saved, so nothing was chosen. Training on phone audio as well made little difference: 79.4% against 79.0% without speaker scaling, 87.9% against 88.3% with it.
 
+### Adapting during a call
+
+Exploratory, on Whisper features alone (`live.json`, from `research/live.py`). Clip n is scored from clips 1 to n. Each feature is put in units of the typical spread within a speaker. The speaker's offset is the mean of the clips minus the mean offset of each clip's guessed emotion, shrunk by n/(n + prior). Guesses are recomputed for a few rounds and mixed with the unadapted ones by n/(n + trust). Prior, rounds and trust come from four-way cross-validation among the other actors of each fold, averaged over the three orders. The same RAVDESS actors were used for the results above, so this needs a fresh corpus to confirm.
+
+Over the first five clips of a mostly calm order the method is slightly below not adapting (81.2% against 82.9%). Over the last ten it is above (85.3% against 83.4%).
+
 Four groups of clips in the corpora are exact duplicates. None crosses speakers. Three are CREMA-D pairs with different emotion labels, an error in that dataset.
