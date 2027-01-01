@@ -62,3 +62,19 @@ The gap alone rewards silence, so a second measure is added. **Kept coverage**: 
 
 - H3: rehearsal has higher kept coverage than both home and crossed cut-offs (each with per-corpus scaling) on at least two of three targets.
 - H4: adaptation (step 3) raises recall on at least two of three targets over the same probes without it.
+
+### Outcome of the second method
+
+Means over five seeds, in `rehearsal.json`. All rows use per-corpus scaling and the three-probe average.
+
+| Unseen corpus | Recall before / after adaptation | Kept coverage: home | crossed | rehearsal |
+| --- | --- | --- | --- | --- |
+| RAVDESS | 0.684 / 0.678 | 0.250 | 0.041 | 0.138 |
+| CREMA-D | 0.470 / 0.402 | 0.000 | 0.000 | 0.000 |
+| TESS | 0.753 / 0.817 | 0.893 | 0.007 | 0.007 |
+
+- H3 fails. Rehearsal beats both other cut-offs on no target.
+- H4 fails. Adaptation raises recall on TESS only and costs 7 points on CREMA-D.
+- Without adaptation, crossed cut-offs reach 0.478 kept coverage on RAVDESS against 0.250 for home cut-offs, but lose on TESS (0.406 against 0.731).
+
+Likely reason: difficulty differs more between corpora than two rehearsals can show. Probes trained on TESS alone score 51% on RAVDESS, against 67% for probes trained on both sources, so rehearsal is too pessimistic there. Nothing tested scores above about 47% on CREMA-D, so rehearsal is too optimistic there. With three corpora only two rehearsals are possible.

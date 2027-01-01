@@ -76,7 +76,7 @@ def augment_mel(x, rng):
     return np.roll(x, rng.integers(-3, 4), axis=1)
 
 
-def logits(model, items, size=32, multiple=1):
+def logits(model, items, size=16, multiple=1):
     model.eval()
     place = next(model.parameters()).device
     out = None
@@ -122,7 +122,7 @@ def train(model, items, y, val_items, y_val, *, epochs, size, groups, augment=No
             schedule.step()
             running += loss.item()*len(group)
             step += 1
-            if step % 20 == 0:
+            if step % 5 == 0:
                 free_memory()
         predicted = logits(model, val_items, multiple=multiple).argmax(1)
         score = float(np.mean([(predicted[y_val == c] == c).mean() for c in np.unique(y_val)]))

@@ -4,7 +4,6 @@ Three actors inside each training fold are used to pick the epoch. Test actors a
 CREMA-D and TESS are extra training data; they share no speakers with RAVDESS.
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 import numpy as np
@@ -49,8 +48,8 @@ def pretrain(args, data, y):
     model = WavLMClassifier(args.data/'wavlm-base-plus', len(ALL)).to(device())
     clips = data['clips']
     train(model, [clips[i] for i in tr], y[tr], [clips[i] for i in va], y[va], epochs=args.stage1_epochs, size=16,
-          groups=wavlm_groups(model, 3e-5), augment=augment_audio, multiple=8000, seed=args.seed)
-    scores = logits(model, [clips[i] for i in te], multiple=8000)
+          groups=wavlm_groups(model, 3e-5), augment=augment_audio, multiple=16000, seed=args.seed)
+    scores = logits(model, [clips[i] for i in te], multiple=16000)
     print(f'CREMA-D, {len(test)} unheard speakers: accuracy {(scores.argmax(1) == y[te]).mean():.3f} on {len(te)} clips', flush=True)
     np.savez(args.data/f'crema-seed{args.seed}.npz', logits=scores, y=y[te], speaker=data['speaker'][te])
     torch.save(model.state_dict(), path)
@@ -73,6 +72,9 @@ def main():
     y = np.array([ALL.index(e) for e in data['emotion']])
     items = log_mels(data['clips']) if args.model == 'cnn' else data['clips']
     start = pretrain(args, data, y) if args.model == 'wavlm' else None
+    if args.model == 'wavlm':  # the other corpora are no longer needed, so let their audio go
+        items = [c.copy() if k == 'ravdess' else None for c, k in zip(items, data['corpus'])]
+        data.pop('clips')
     tag = f"{args.model}{'-only' if args.only else ''}-seed{args.seed}"
     for fold in args.folds:
         out = args.data/f'ravdess-{tag}-fold{fold}.npz'
@@ -99,9 +101,9 @@ def main():
             model = WavLMClassifier(args.data/'wavlm-base-plus', len(ALL))
             model.load_state_dict(torch.load(start, weights_only=True))
             model.to(device())
-            train(model, take(tr), y[tr], take(va), y[va], epochs=args.epochs or 10, size=16, multiple=8000, seed=args.seed,
+            train(model, take(tr), y[tr], take(va), y[va], epochs=args.epochs or 10, size=16, multiple=16000, seed=args.seed,
                   groups=wavlm_groups(model, 3e-5, 5e-4), augment=augment_audio)
-            score = lambda index: logits(model, take(index), multiple=8000)
+            score = lambda index: logits(model, take(index), multiple=16000)
         result, dev = score(te), score(va)
         np.savez(out, logits=result, y=y[te], index=te, val_logits=dev, val_y=y[va], val_index=va)
         print(f'fold {fold} val {(dev.argmax(1) == y[va]).mean():.3f} test {(result.argmax(1) == y[te]).mean():.3f}', flush=True)
