@@ -1,17 +1,59 @@
-# Speech Emotion Session
+# Speech Emotion Recognition
 
-Speech emotion recognition in PyTorch: a terminal app that records up to a minute of audio and reports an emotion timeline, plus the training and evaluation code behind it. Everything runs locally.
+This project began as a tool for spotting customer emotion on service calls. It is now research on a question that comes up when any emotion model leaves the lab: can you trust its confidence on voices and recordings it has never heard?
 
-![Accuracy of the audio, text and fused models](docs/figures/model_comparison.png)
+Emotion models can skip clips they are unsure about. A developer picks a confidence cut-off on familiar data, say one that gives 80% accuracy, and ships it. I measured what that cut-off delivers on a speech corpus the model has never heard, and tested three ways to repair it. The code is PyTorch.
 
-| Cross-validated accuracy | 8 emotions (1,022 clips) | 4 emotions (684 clips) |
-| --- | --- | --- |
-| Always guess the most common | 30.0% | 36.5% |
-| Audio only (what the app ships) | 36.2% | 49.9% |
-| Text only | 36.7% | 46.5% |
-| **Audio + text** | **42.4%** | **55.0%** |
+![Accuracy promised against accuracy delivered on six unseen corpora](docs/figures/promises.png)
 
-The app runs the 8-emotion **audio** model, because it has no transcript at run time. The fused model is a research result and is not in the app yet. This is a working prototype, not a reliable emotion detector.
+Each panel leaves one corpus out of training. Points below the dashed line are broken promises.
+
+## Findings
+
+Cut-offs break on new corpora. With two training corpora, a cut-off set for 80% accuracy delivered 54% on RAVDESS, 52% on TESS and 30% on CREMA-D. Training on five corpora and rescaling each corpus with its own unlabelled clips brings those to 71%, 84% and 58%.
+
+Two repairs failed. Choosing the cut-off from cross-corpus predictions mostly made the model stop answering. Adapting to the new corpus with the model's own guesses helped TESS and cost 7 points of recall on CREMA-D.
+
+The third, corpus voting, is a trade. Over six corpora it keeps 73% of promises, up from 56%, and answers 60% of clips, down from 76%.
+
+![Promises kept, clips answered and kept coverage for three methods](docs/figures/tradeoff.png)
+
+I wrote down a pass rule for voting before scoring it on three new corpora. It had to beat both other cut-offs on two of them and did so on one, so by that rule it did not pass. The plan, the rules and every outcome are in [docs/protocol.md](docs/protocol.md).
+
+## Research gap
+
+Earlier work has measured cross-corpus accuracy, set reject thresholds within one corpus, and tested prediction sets on a second corpus. I found no peer-reviewed speech emotion study that sets a skip threshold for a stated accuracy and then reports the accuracy delivered on an unseen corpus. Two recent papers that might overlap could not be opened. [docs/related_work.md](docs/related_work.md) has the details, including the closest work, an unpublished repository.
+
+## What this adds
+
+1. A measurement of that failure on six corpora in three languages: 13,061 clips from 143 speakers.
+2. Two measures. The promise gap is the average shortfall between promised and delivered accuracy. Kept coverage is the share of clips answered, counting only promises that were kept, so a model cannot score well by staying silent.
+3. Corpus voting. One small model per training corpus votes on each clip. None has heard the new corpus, so their agreement is evidence that the answer carries over. A second model learns from held-out training corpora how much agreement to ask for.
+
+Calibrating on held-out domains is an existing idea from machine learning. The application to speech emotion and the voting signal are what this project adds, as far as my search could tell.
+
+## Accuracy on RAVDESS
+
+Eight emotions, 24 actors, five folds. Every actor is scored by a model that never heard them.
+
+| Model | Accuracy | 95% interval | On the most confident 60% |
+| --- | --- | --- | --- |
+| CNN, trained from scratch | 60.4% | 56.1% to 64.5% | 73.5% |
+| WavLM Base+, pretrained | 74.3% | 70.4% to 78.1% | 90.3% |
+
+![RAVDESS accuracy per actor, and accuracy when the model may skip clips](docs/figures/ravdess.png)
+
+The CNN has 909,193 parameters and was trained only on RAVDESS. WavLM Base+ was pretrained by Microsoft on unlabelled speech; I fine-tuned it on CREMA-D and TESS, then on the RAVDESS training actors. The last column lets each model skip the 40% of clips it is least sure about.
+
+The best comparable published result I could check is about 82%, so WavLM here is behind the state of the art. A 2026 paper reports 90.8% with a much larger model whose training data is not public.
+
+## Limits
+
+- All six corpora are acted speech. Real calls will be harder.
+- RAVDESS, CREMA-D and TESS were reused across three methods, so their results are exploratory. EmoDB, MESS and AlbEmo were scored once.
+- MESS contains only three of the six emotions studied. Its emotions are read from the letter in each file name.
+- Rescaling needs a batch of unlabelled clips from the new corpus.
+- This is a research prototype. It should not be used to make decisions about people.
 
 ## Install
 
@@ -46,92 +88,20 @@ uv pip install --python .venv\Scripts\python.exe .
 .\.venv\Scripts\emotion-session.exe record --name first-session --seconds 60
 ```
 
-## Interactive menu
+## The app
 
-Run `emotion-session` with no arguments for a menu covering the common tasks, so nothing has to be remembered:
-
-```sh
-emotion-session
-```
-
-```
-  1) Record a new session
-  2) Read a past session report
-  3) Analyze a recording
-  4) Choose a model
-  q) Quit
-```
-
-The header shows the recordings folder, how many sessions are stored, and which model is selected. Option 3 accepts either a past session's `audio.wav` or any WAV on disk, so one recording can be re-scored after option 4 points somewhere else. Option 4 takes a model bundle directory or a `module:factory` backend; a backend is imported and called, so only select one you trust.
-
-The menu runs the same commands documented below, so session names, duration limits and stored files are identical either way. Use `emotion-session menu --sessions-dir PATH` for a different folder. Non-interactive shells still require an explicit command.
-
-## Record and review sessions
+The repository still includes the original terminal app. It records up to a minute of audio and reports a timeline of emotions, and nothing leaves your computer.
 
 ```sh
 emotion-session record --name morning --seconds 60
-emotion-session record --name afternoon --seconds 30
-emotion-session list
 emotion-session report morning
 ```
 
-Wait for **Recording. Speak now**. Ctrl+C ends early and analyzes what was captured. Duration is limited to 1-60 seconds. Each name must be unique; omitting `--name` generates one. The microphone is closed before analysis starts.
+It uses a small IEMOCAP model that scores 36% on eight emotions, against 30% for always guessing the most common one. Treat it as a demo. [docs/app.md](docs/app.md) is the manual, and [docs/iemocap.md](docs/iemocap.md) covers that model, including how adding text raises it to 42%.
 
-Each session creates a directory under `emotion-sessions/` in the current working directory:
+## Reproduce
 
-- `audio.wav`: your recording.
-- `report.txt`: readable timeline and summary.
-- `report.json`: structured results, model metadata, and scores.
-
-Use `--sessions-dir PATH` on any session command to choose a shared location. Audio and reports stay local and may contain private information; they are ignored by Git by default.
-
-Reports analyze non-overlapping three-second windows, include any usable final partial window, and report quiet periods separately. Emotion percentages are the share of **analyzed time assigned to each label**, not the probability that you felt that emotion. Loud background sounds can exceed the simple RMS gate. Scores are not calibrated confidence.
-
-```sh
-emotion-session devices
-emotion-session record --seconds 30 --device 1
-emotion-session analyze samples/03-01-05-01-01-01-01.wav --name sample
-```
-
-Device indexes depend on your computer. `analyze` accepts audio up to 60 seconds. Sample files are in the Git checkout and have a [separate audio license](samples/README.md). Use `--window 5` to adjust report resolution or `--silence-threshold 0.0005` for quiet recordings.
-
-## Replace the model
-
-Recording and reporting depend only on a predictor interface. They do not contain model architecture or feature extraction logic.
-
-**Same 40-MFCC feature pipeline:** supply a folder with `model.pt` (written by `speech_emotion.network.save_bundle`) and `metadata.json`, unique `labels`, `sample_rate: 16000`, `n_mfcc: 40`, `aggregation: "mean_over_time"`, and `audio_normalization: "peak"`. The network takes `(batch, 40)` MFCC means, carries its own training normalization, and returns one logit per label. Use the bundled metadata as a reference.
-
-```sh
-emotion-session record --seconds 60 --model /path/to/model-bundle
-```
-
-**Different features, labels, or framework:** provide an installed Python module with a factory, then select it explicitly:
-
-```sh
-emotion-session record --seconds 60 --backend my_emotion_backend:create --model /path/to/artifacts
-```
-
-The factory receives a `Path` (or `None`) and returns an object with:
-
-```python
-class Predictor:
-    labels = ["neutral", "happy", "sad"]
-    metadata = {"model_id": "my-model-v1"}  # JSON-serializable
-
-    def predict(self, audio, sample_rate):
-        # audio is a mono float32 NumPy array; perform your own resampling,
-        # feature extraction, normalization, and model inference here.
-        return {"scores": {"neutral": 0.7, "happy": 0.2, "sad": 0.1}}
-
-def create(model_path):
-    return Predictor()  # Load your artifacts here.
-```
-
-This is an interface example, not a trained classifier. Scores must be finite values in [0, 1], sum to one, and match the declared labels. Only use backend modules you trust: selecting one executes Python code. Audio+text models can transcribe inside their backend. No changes to session storage or reports are required. Incompatible preprocessing metadata is rejected by the default backend.
-
-For training, `speech_emotion/network.py` defines the model, `construct_model.py` holds the training loop and `train.py` handles the supplied CSV. Saved normalization, feature extraction, and label order must stay consistent when retraining. Architecture changes alone do not establish improved accuracy; compare on held-out data.
-
-## Development and validation
+The tests and the IEMOCAP results need nothing beyond the repository:
 
 ```sh
 python -m pip install -e .
@@ -139,67 +109,39 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Session tests cover duration limits, no overwrites, early stopping with partial audio, quiet windows, invalid backend scores, and report persistence. Menu tests cover selection handling, end of input, model choice, and the arguments each option runs. Physical microphone capture has not been exercised during automated validation.
+The study needs the corpora, which are not included. Put them in a `data` folder outside the repository, laid out as in [research/corpora.py](research/corpora.py), with [WavLM Base+](https://huggingface.co/microsoft/wavlm-base-plus) in `data/wavlm-base-plus`.
 
-## Model and data
-
-The supplied CSV has 1,024 IEMOCAP clips. Two labelled `other` are dropped, leaving eight emotions. Each clip has 40 MFCC means, MiniLM sentence embeddings of its transcript, and the spread of annotator votes.
-
-```mermaid
-flowchart LR
-  A[Audio, 16 kHz] --> B[40 MFCC means] --> C[Audio network]
-  T[Transcript] --> E[MiniLM embedding, pretrained] --> F[Text network]
-  C --> G[Average probabilities]
-  F --> G
-  G --> H[Temperature scaling] --> I[Emotion + confidence]
+```sh
+python research/voting.py --data ../data
+python research/benchmark.py --data ../data --model cnn --only --epochs 60
+python research/benchmark.py --data ../data --model wavlm
+python research/summarize.py --data ../data
+python research/figures.py
 ```
 
-Both networks are small dense networks trained from scratch in PyTorch. MiniLM is a pretrained sentence encoder; its embeddings came with the dataset.
+On an M4 MacBook with 16 GB, the voting study takes about 5 minutes once features are saved, and one WavLM run takes 2 to 3 hours.
 
-## Results
+| Corpus | Language | Speakers | License |
+| --- | --- | --- | --- |
+| [RAVDESS](https://zenodo.org/records/1188976) | English | 24 | CC BY-NC-SA 4.0 |
+| [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) | English | 91 | Open Database License |
+| [TESS](https://doi.org/10.5683/SP2/E8H2MF) | English | 2 | CC BY-NC-ND 4.0 |
+| [EmoDB 2.0](https://zenodo.org/records/17651657) | German | 10 | CC BY 4.0 |
+| [MESS](https://zenodo.org/records/7378320) | English | 6 | CC BY 4.0 |
+| [AlbEmo](https://zenodo.org/records/21638085) | Albanian | 10 | CC BY 4.0 |
 
-Every clip is scored by models that never saw its transcript, using 5-fold cross-validation repeated 5 times. Error bars are 95% intervals that resample whole transcripts. Speaker identities are missing from this data, so these numbers are **not speaker-independent** and should not be compared directly with papers that are.
+## Code
 
-**Adding text helps.** Fusion beats audio alone by 6.3 points on 8 emotions (95% interval 4.2 to 8.3) and 5.1 points on 4 (2.8 to 7.6).
-
-**Rare emotions are not learned.** Fear (12 clips), surprise (19) and happy (63) are almost never predicted, and anger is often read as frustration.
-
-![Confusion matrices](docs/figures/confusion.png)
-
-**Confidence can be made honest on familiar data.** Temperature scaling cuts calibration error from 0.115 to 0.013. Answering only the most confident quarter of clips raises 4-emotion accuracy from 55% to 75%.
-
-![Calibration and accuracy against coverage](docs/figures/confidence.png)
-
-**The model's doubt barely matches human doubt.** Its uncertainty correlates only weakly with annotator disagreement (0.11), and disagreement between the audio and text networks does not track it at all (-0.02).
-
-![Model uncertainty against annotator disagreement](docs/figures/disagreement.png)
-
-**More data would still help.** Accuracy is still rising at the full dataset size.
-
-![Learning curve](docs/figures/learning_curve.png)
-
-### Known failure: other recordings
-
-The shipped audio model labels all three bundled RAVDESS samples "angry", including the neutral and happy ones, with scores of 52-64%. Their features sit 4 to 5 standard deviations from the training data. The earlier TensorFlow model also got two of the three wrong. Three clips prove nothing on their own, but expect poor results on audio unlike IEMOCAP.
-
-![Waveforms, mel spectrograms and model scores for the samples](docs/figures/samples.png)
-
-*Derived from RAVDESS recordings; see [samples/README.md](samples/README.md) for the audio license.*
-
-### Move from TensorFlow to PyTorch
-
-The port was checked on the original 155-clip test split, where the same architecture scored 32.3% in TensorFlow and 32.9% in PyTorch, a difference of one clip. Cross-validation puts that model at 36.2%, so the original split was a hard one. Full numbers are in [docs/results.json](docs/results.json), and related work is in [docs/related_work.md](docs/related_work.md).
-
-## Code and retraining
-
-- `speech_emotion/`: the installed package and the only code shipped in the wheel. `cli.py` defines the `emotion-session` commands, `menu.py` the interactive menu, `sessions.py` the backend-independent analysis and reporting, and `models.py` the shared preprocessing and prediction, and `network.py` the PyTorch network and its file format.
+- `research/`: the cross-corpus study. `voting.py` is corpus voting, `transfer.py` and `rehearsal.py` the two earlier methods, `metrics.py` the promise gap and kept coverage, `benchmark.py` the RAVDESS models.
+- `docs/`: the study plan, related work, saved results and figures.
+- `speech_emotion/`: the installed package and the only code shipped in the wheel. `cli.py` defines the `emotion-session` commands, `menu.py` the interactive menu, `sessions.py` the backend-independent analysis and reporting, `models.py` the shared preprocessing and prediction, and `network.py` the PyTorch network and its file format.
 - `live_emotion.py`: bounded microphone buffer, quiet-window gating, and WAV replay.
 - `emotion_model.py`: compatibility shim re-exporting `speech_emotion.models` for the original scripts.
 - `test_audio.py`: recording and whole-file testing.
 - `project/dependencies/multimodal_sentiment/construct_model.py`: training loop shared by every script.
 - `project/dependencies/multimodal_sentiment/train.py`: trains the audio model the app ships.
 - `project/dependencies/multimodal_sentiment/evaluate.py`: cross-validation, calibration and disagreement analysis.
-- `project/dependencies/multimodal_sentiment/figures.py`: draws the graphs above.
+- `project/dependencies/multimodal_sentiment/figures.py`: draws the IEMOCAP graphs.
 - `project/dependencies/multimodal_sentiment/extract_corpus.py` and `train_corpus.py`: features and speaker-disjoint training for RAVDESS, TESS, CREMA-D and SAVEE. The audio is not included; pass `--audio-root` to point at your copy. Not yet run end to end in PyTorch.
 - `speech_emotion/model/`: single trained model and metadata, shipped with the package.
 - `project/dependencies/multimodal_sentiment/compile_dataset.py`: optional original IEMOCAP/text compiler, now using compatible 40-MFCC means; not needed to run or retrain from the supplied CSV. It still requires additional research dependencies.
@@ -219,13 +161,3 @@ python project/dependencies/multimodal_sentiment/figures.py
 ```
 
 The `train.py` output folder must not already exist. Raw dataset archives were not used for this training run; the supplied prepared CSV was used directly. `train.py` uses audio only; `evaluate.py` also uses the text embeddings.
-
-## Tests
-
-From an activated environment:
-
-```sh
-python -m unittest discover -s tests -v
-```
-
-Validation covers audio input, silence gating, group-disjoint and speaker-disjoint splits, training, saving and loading, finite prediction scores, and the interactive menu. WAV replay is tested with real speech; a physical microphone recording was not performed during development.

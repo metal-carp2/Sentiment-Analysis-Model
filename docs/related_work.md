@@ -23,6 +23,12 @@ Folds differ between rows, so small differences mean little. On CREMA-D, human l
 
 Calibrating on held-out domains is an established idea outside speech: [Gong et al. 2021](https://arxiv.org/abs/2104.00742), [Yu et al. 2022](https://arxiv.org/abs/2206.02757), [Wald et al. 2021](https://arxiv.org/abs/2102.10395), [Kamath et al. 2020](https://arxiv.org/abs/2006.09462), and [Duchi et al. 2024](https://arxiv.org/abs/2403.16336), whose leave-one-environment-out procedure is the nearest to ours.
 
+## Selective answers under shift, outside speech
+
+- [Srivastava et al. 2023](https://arxiv.org/abs/2311.16766)* show that referral of uncertain cases fails on medical images from new sites, and repair it in part.
+- [Kamath et al. 2020](https://arxiv.org/abs/2006.09462) report coverage at a fixed accuracy for question answering on new domains. Kept coverage differs in counting zero when a cut-off chosen in advance misses its target.
+- [Babar et al. 2026](https://arxiv.org/abs/2612.10494)* find that rescaling each corpus without labels adds 4.8 to 10.3 points in cross-corpus emotion recognition. That step is used here.
+
 ## What is left open
 
 We found no peer-reviewed speech emotion study that sets a skip threshold on source corpora for a stated accuracy and then reports the accuracy delivered on an unseen corpus, or that fits the threshold on leave-one-source-corpus-out predictions. We could not open two recent papers that might overlap: EMT-DS (IEEE TAC 2026) and [SURBN](https://www.sciencedirect.com/science/article/abs/pii/S0950705126017466).
