@@ -10,7 +10,7 @@ import numpy as np
 import soundfile as sf
 import streamlit as st
 from streamlit.testing.v1 import AppTest
-from demo.check import memory
+from demo.check import LIMIT, memory
 
 
 def recording(files):
@@ -49,7 +49,7 @@ def main():
     print('heard', [(t['words'], float(t['p'].max())) for t in turns if 'p' in t])
     page.button[1].click().run()
     assert not page.exception and not page.session_state['turns'] and page.session_state['voice'] is None
-    memory()
+    memory('at the end', LIMIT)
 
 
 if __name__ == '__main__':

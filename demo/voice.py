@@ -73,6 +73,13 @@ def download(progress=lambda share: None):
     return path
 
 
+def forget(path):
+    """Ask Linux to drop its cached copy of a file, which can count towards a memory limit."""
+    if hasattr(os, 'posix_fadvise'):
+        with open(path, 'rb') as file:
+            os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+
+
 class Listener:
     """Mean and spread over time of Whisper's middle layers, 2,560 numbers per phrase.
 
@@ -118,6 +125,7 @@ class Listener:
                     found.append(torch.cat([heard.mean(0), heard.var(0, correction=0).clamp_min(1e-8).sqrt()]))
                 progress((i+(k+1)/LAYERS[-1])/len(phrases))
             rows.append(torch.stack(found).mean(0).numpy())
+        forget(self.path)
         return np.stack(rows)
 
 

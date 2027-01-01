@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from demo.voice import RATE
+from demo.voice import RATE, forget
 
 LLM = {'repo_id': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'filename': 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
        'revision': '91cad51170dc346986eccefdc2dd33a9da36ead9'}
@@ -37,7 +37,10 @@ class Agent:
         from faster_whisper import WhisperModel
         from huggingface_hub import hf_hub_download, snapshot_download
         from llama_cpp import Llama
-        self.llm = Llama(hf_hub_download(**llm), n_ctx=1536, n_threads=2, verbose=False)
+        # llama.cpp makes a rearranged copy of the weights for speed. Mapping the file too would keep both in memory.
+        file = hf_hub_download(**llm)
+        self.llm = Llama(file, n_ctx=1536, n_threads=2, use_mmap=False, verbose=False)
+        forget(file)
         self.ears = WhisperModel(snapshot_download(**EARS), device='cpu', compute_type='int8', cpu_threads=2)
 
     def transcribe(self, audio):

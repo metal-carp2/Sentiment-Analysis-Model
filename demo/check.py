@@ -16,19 +16,33 @@ CALLS = (('My package was supposed to be here three days ago and nobody is telli
          ('The blender you sent me came broken.', 'sad'), ('The glass is cracked.', 'sad')), (('Hello? I need some help.', 'angry'),), (('Hello? I need some help.', 'happy'),)
 
 
-def memory():
-    now = dict(line.split(':') for line in Path('/proc/self/status').read_text().splitlines() if line.startswith(('RssAnon', 'RssFile', 'VmHWM')))
-    print('memory:', {k: f"{int(v.split()[0])/1e6:.2f} GB" for k, v in now.items()}, '(RssFile can be reclaimed)')
+LIMIT = 2.2  # GB. Streamlit stops an app near 2.7 GB, and it counts memory that Linux could take back.
+
+
+def memory(stage, limit=None):
+    """Print what this process holds now and held at its worst, counting every kind of memory."""
+    now = dict(line.split(':') for line in Path('/proc/self/status').read_text().splitlines() if line.startswith(('RssAnon', 'RssFile', 'VmRSS', 'VmHWM')))
+    now = {k: int(v.split()[0])/1e6 for k, v in now.items()}
+    group = Path('/sys/fs/cgroup'+Path('/proc/self/cgroup').read_text().strip().split('::')[-1])
+    if (group/'memory.peak').exists():
+        now |= {'all': int((group/'memory.current').read_text())/1e9, 'all_peak': int((group/'memory.peak').read_text())/1e9}
+    print('memory', stage, {k: round(v, 2) for k, v in now.items()}, 'GB')
+    assert limit is None or now['VmHWM'] < limit, f'over {limit} GB'
 
 
 def main():
     files = sorted((ROOT/'samples').glob('*.wav'))  # neutral, happy, angry
     start = time.time()
-    listener, judge, agent = Listener(download()), Judge(), Agent()
+    memory('at the start')
+    listener, judge = Listener(download()), Judge()
+    memory('with the voice model')
+    agent = Agent()
+    memory('with the agent')
     print(f'loaded in {time.time()-start:.0f}s')
     start = time.time()
     x = listener([load(f).astype(np.float32) for f in files])
     print(f'{(time.time()-start)/len(files):.1f}s per phrase')
+    memory('after listening')
     study = judge.saved['sample_features']
     for name, score in (('stranger', judge.stranger), ('adapted', lambda part: judge(np.concatenate([judge.saved['example_features'], part]))[-3:])):
         p, change = score(x), np.abs(score(x)-score(study)).max()
@@ -44,7 +58,7 @@ def main():
             turns.append(('assistant', agent.reply(turns, emotion)))
             print(f'[{emotion}] {words}\n    {turns[-1][1]} ({time.time()-start:.1f}s)')
             assert turns[-1][1]
-    memory()
+    memory('at the end', LIMIT)
 
 
 if __name__ == '__main__':
