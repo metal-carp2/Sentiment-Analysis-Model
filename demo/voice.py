@@ -83,15 +83,21 @@ class Listener:
     log_mel = WavLMClassifier.log_mel
 
     def __init__(self, path):
-        from safetensors import safe_open
         from transformers import WhisperConfig, WhisperFeatureExtractor
         from transformers.models.whisper.modeling_whisper import WhisperEncoderLayer
         config = WhisperConfig(d_model=1280, encoder_attention_heads=20, encoder_ffn_dim=5120, attn_implementation='sdpa')
-        self.file = safe_open(path, 'pt')
+        self.path = path
+        with open(path, 'rb') as source:
+            size = struct.unpack('<Q', source.read(8))[0]
+            self.index = {k: (v['shape'], 8+size+v['data_offsets'][0]) for k, v in json.loads(source.read(size)).items()}
         self.layer = WhisperEncoderLayer(config).eval()
-        self.front = {n: self.file.get_tensor(n).float() for n in self.file.keys() if not n.startswith('layers.')}
+        self.front = {n: self.tensor(n).float() for n in self.index if not n.startswith('layers.')}
         self.places = self.front['embed_positions.weight'][:300]
         self.bank = torch.tensor(WhisperFeatureExtractor(feature_size=128).mel_filters, dtype=torch.float32)
+
+    def tensor(self, name):
+        shape, start = self.index[name]
+        return torch.from_numpy(np.fromfile(self.path, np.float16, math.prod(shape), offset=start).reshape(shape))
 
     @torch.inference_mode()
     def __call__(self, phrases, progress=lambda share: None):
@@ -106,7 +112,7 @@ class Listener:
             real, found = math.ceil(len(phrase)/320), []
             for k in range(LAYERS[-1]):
                 for name, value in self.layer.named_parameters():
-                    value.copy_(self.file.get_tensor(f'layers.{k}.{name}'))
+                    value.copy_(self.tensor(f'layers.{k}.{name}'))
                 x = self.layer(x, None, None)[0]
                 if k+1 in LAYERS:
                     heard = x[0, :real]

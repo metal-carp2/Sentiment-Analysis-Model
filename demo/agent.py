@@ -6,14 +6,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from demo.voice import RATE
 
-LLM = {'repo_id': 'Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'filename': 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
-       'revision': '9217f5db79a29953eb74d5343926648285ec7e67'}
+LLM = {'repo_id': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'filename': 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+       'revision': '91cad51170dc346986eccefdc2dd33a9da36ead9'}
 EARS = {'repo_id': 'Systran/faster-whisper-base.en', 'revision': '3d3d5dee26484f91867d81cb899cfcf72b96be6c'}
 
 RULES = ('You are Sam, a phone support agent for an online store. You are on a live call and your words are read aloud. '
-         'Reply with one or two short sentences, then ask exactly one question that helps solve the problem, such as the order number, '
-         'what arrived, or when it was due. Do not repeat a question the caller has answered. Never say you have already done something, '
-         'because you cannot see any orders. No lists, no emoji.')
+         'Reply with one short sentence that shows you understood, then ask one new question that helps solve the problem: '
+         'the order number, when it was due, what is wrong with the item, or whether they want a refund or a replacement. '
+         'Never ask for something the caller already told you. Never claim you have checked or fixed anything, because you cannot see orders. '
+         'Plain speech only.')
 TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to the fix.',
         'disgust': 'The caller sounds fed up. Apologise once and get to the fix.',
         'fear': 'The caller sounds worried. Reassure them first.',
@@ -29,7 +30,7 @@ class Agent:
         from faster_whisper import WhisperModel
         from huggingface_hub import hf_hub_download, snapshot_download
         from llama_cpp import Llama
-        self.llm = Llama(hf_hub_download(**llm), n_ctx=2048, n_threads=2, verbose=False)
+        self.llm = Llama(hf_hub_download(**llm), n_ctx=1536, n_threads=2, verbose=False)
         self.ears = WhisperModel(snapshot_download(**EARS), device='cpu', compute_type='int8', cpu_threads=2)
 
     def transcribe(self, audio):

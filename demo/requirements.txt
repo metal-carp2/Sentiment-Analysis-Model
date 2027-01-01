@@ -7,4 +7,5 @@ transformers==4.57.6
 numpy==1.26.4
 librosa==0.10.2.post1
 soundfile==0.13.1
+pyarrow==21.0.0  # newer versions need numpy 2
 joblib

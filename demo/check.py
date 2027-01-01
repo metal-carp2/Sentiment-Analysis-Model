@@ -1,5 +1,4 @@
 """End-to-end check with the real models: same features as the study, sensible replies, memory and speed."""
-import resource
 import sys
 import time
 from pathlib import Path
@@ -15,6 +14,11 @@ from research.corpora import load
 CALLS = (('My package was supposed to be here three days ago and nobody is telling me anything!', 'angry'), ('It is order four five two one.', 'angry'),
          ('It was due on Monday.', 'neutral'), ('Okay, thank you.', 'calm')), (('Hi, I got charged twice for the same pair of shoes.', 'fear'), ('The first was on Friday and then again on Saturday.', 'sad')), (
          ('The blender you sent me came broken.', 'sad'), ('The glass is cracked.', 'sad')), (('Hello? I need some help.', 'angry'),), (('Hello? I need some help.', 'happy'),)
+
+
+def memory():
+    now = dict(line.split(':') for line in Path('/proc/self/status').read_text().splitlines() if line.startswith(('RssAnon', 'RssFile', 'VmHWM')))
+    print('memory:', {k: f"{int(v.split()[0])/1e6:.2f} GB" for k, v in now.items()}, '(RssFile can be reclaimed)')
 
 
 def main():
@@ -40,7 +44,7 @@ def main():
             turns.append(('assistant', agent.reply(turns, emotion)))
             print(f'[{emotion}] {words}\n    {turns[-1][1]} ({time.time()-start:.1f}s)')
             assert turns[-1][1]
-    print(f'peak memory {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6:.2f} GB')
+    memory()
 
 
 if __name__ == '__main__':
