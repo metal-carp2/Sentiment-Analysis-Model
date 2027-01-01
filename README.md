@@ -20,17 +20,13 @@ The third, corpus voting, is a trade. Over six corpora it keeps 73% of promises,
 
 I wrote down a pass rule for voting before scoring it on three new corpora. It had to beat both other cut-offs on two of them and did so on one, so by that rule it did not pass. The plan, the rules and every outcome are in [docs/protocol.md](docs/protocol.md).
 
-## Research gap
-
-Earlier work has measured cross-corpus accuracy, set reject thresholds within one corpus, and tested prediction sets on a second corpus. I found no peer-reviewed speech emotion study that sets a skip threshold for a stated accuracy and then reports the accuracy delivered on an unseen corpus. Two recent papers that might overlap could not be opened. [docs/related_work.md](docs/related_work.md) has the details, including the closest work, an unpublished repository.
-
 ## What this adds
 
 1. A measurement of that failure on six corpora in three languages: 13,061 clips from 143 speakers.
 2. Two measures. The promise gap is the average shortfall between promised and delivered accuracy. Kept coverage is the share of clips answered, counting only promises that were kept, so a model cannot score well by staying silent.
 3. Corpus voting. One small model per training corpus votes on each clip. None has heard the new corpus, so their agreement is evidence that the answer carries over. A second model learns from held-out training corpora how much agreement to ask for.
 
-Calibrating on held-out domains is an existing idea from machine learning. The application to speech emotion and the voting signal are what this project adds, as far as my search could tell.
+Calibrating on held-out domains is an existing idea from machine learning. The application to speech emotion and the voting signal are what this project adds, as far as my search could tell. [docs/related_work.md](docs/related_work.md) lists the closest work.
 
 ## Accuracy on RAVDESS
 
