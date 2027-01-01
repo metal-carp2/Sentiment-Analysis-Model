@@ -105,7 +105,7 @@ The six actors and clips were drawn at random, and the demo model never trained 
 
 [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies. For an angry, sad, worried, surprised or disgusted caller, a fixed opening line comes first.
 
-To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. Each step loads its model in a separate process and then exits, to stay inside the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.2 GB of models to the server.
+To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. The page opens with answers saved from an earlier run of the same models (`demo/record.py`). A switch runs the models live, which first downloads about 2.2 GB to the server. Each step loads its model in a separate process and then exits, to stay inside the free limits of 2.7 GB of memory and two cores. Streamlit slows an app down for a few hours if it runs them too often.
 
 ### Adapting during a call
 

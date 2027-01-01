@@ -1,4 +1,4 @@
-"""Run the page with the real models, every caller, and measure memory."""
+"""Run the page with saved answers and with the real models, and measure memory."""
 import sys
 import threading
 import time
@@ -34,11 +34,13 @@ def main():
     threading.Thread(target=watch, daemon=True).start()
     page = AppTest.from_file(str(ROOT/'demo/app.py'), default_timeout=600).run()
     assert not page.exception, page.exception
-    for caller in range(len(CALLERS)):
+    # Every caller from the saved answers, then two with the models running.
+    for caller, now in [(c, False) for c in range(len(CALLERS))]+[(1, True), (2, True)]:
         start = time.time()
+        page.toggle[0].set_value(now)
         page.button(key=f'answer{caller}').click().run()
         assert not page.exception, page.exception
-        print(f'Caller {caller+1}:', [(m.value, m.delta) for m in page.metric], page.chat_message[1].markdown[0].value, '|', page.caption[-1].value, f'({time.time()-start:.1f}s)')
+        print(f'Caller {caller+1}, {"live" if now else "saved"}:', [(m.value, m.delta) for m in page.metric], page.chat_message[1].markdown[0].value, '|', page.caption[-1].value, f'({time.time()-start:.1f}s)')
     print('highest memory in GB', {k: round(v, 2) for k, v in peak.items()})
     assert {'words', 'emotion', 'reply', 'say'} <= set(peak) and max(peak.values()) < LIMIT
 

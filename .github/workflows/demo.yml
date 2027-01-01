@@ -23,3 +23,10 @@ jobs:
       - run: pip install -q uv && uv pip install --system -q -r demo/requirements.txt
       - run: python -m unittest tests.test_demo -v
       - run: sudo systemd-run --scope -q -p MemoryMax=2700M -p MemorySwapMax=0 -p CPUQuota=200% --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "HOME=$HOME" OMP_NUM_THREADS=2 python -W ignore -u demo/${{ matrix.check }}.py
+      - if: matrix.check == 'check' && matrix.python == '3.14'
+        run: python -u demo/record.py
+      - if: matrix.check == 'check' && matrix.python == '3.14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: saved
+          path: demo/saved
