@@ -10,12 +10,10 @@ LLM = {'repo_id': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'filename': 'qwen2.5-1.5b-i
        'revision': '91cad51170dc346986eccefdc2dd33a9da36ead9'}
 EARS = {'repo_id': 'Systran/faster-whisper-base.en', 'revision': '3d3d5dee26484f91867d81cb899cfcf72b96be6c'}
 
-RULES = ('You are Sam, a phone support agent for an online store. You are on a live call and your words are read aloud. '
-         'Reply with one short sentence that shows you understood, then ask one new question that fits their problem. '
-         'For a late parcel, ask for the order number, then the due date, then whether they want a refund or a new one sent. '
-         'For a wrong charge, ask for the order number, then the amount, then whether they want the extra charge refunded. '
-         'For a broken item, ask for the order number, then whether they want a refund or a replacement. '
-         'Never ask for something the caller already told you. Never claim you have checked or fixed anything, because you cannot see orders. '
+RULES = ('You are Sam, a phone agent for a real estate agency that rents and sells homes. You are on a live call and your words are read aloud. '
+         'Reply with one short sentence that shows you understood, then ask one question that fits their problem. '
+         'For a repair, ask for the address. For a deposit, ask for the date they moved out or the address. For a viewing, ask which day suits them. '
+         'Never ask for something the caller already told you. Never claim you have checked, booked or fixed anything, because you cannot. '
          'Plain speech only.')
 TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to the fix.',
         'disgust': 'The caller sounds fed up. Apologise once and get to the fix.',
@@ -32,21 +30,37 @@ OPENERS = {'angry': "I'm really sorry about this, and I want to get it sorted.",
            'surprise': "I can see that was unexpected."}
 
 
-class Agent:
-    def __init__(self, llm=LLM):
+def fetch():
+    """Download both models, once. Returns the paths of the language model and the speech to text model."""
+    from huggingface_hub import hf_hub_download, snapshot_download
+    return hf_hub_download(**LLM), snapshot_download(**EARS)
+
+
+class Ears:
+    """Speech to text."""
+
+    def __init__(self, path):
         from faster_whisper import WhisperModel
-        from huggingface_hub import hf_hub_download, snapshot_download
-        from llama_cpp import Llama
-        # llama.cpp makes a rearranged copy of the weights for speed. Mapping the file too would keep both in memory.
-        file = hf_hub_download(**llm)
-        self.llm = Llama(file, n_ctx=1536, n_threads=2, use_mmap=False, verbose=False)
-        forget(file)
-        self.ears = WhisperModel(snapshot_download(**EARS), device='cpu', compute_type='int8', cpu_threads=2)
+        self.model = WhisperModel(path, device='cpu', compute_type='int8', cpu_threads=2)
 
     def transcribe(self, audio):
         """Words in a 16 kHz recording."""
-        parts, _ = self.ears.transcribe(audio, beam_size=1, language='en', condition_on_previous_text=False)
+        parts, _ = self.model.transcribe(audio, beam_size=1, language='en', condition_on_previous_text=False)
         return ' '.join(p.text.strip() for p in parts)
+
+    def close(self):
+        self.model.model.unload_model()
+
+
+class Agent:
+    def __init__(self, path):
+        from llama_cpp import Llama
+        # llama.cpp makes a rearranged copy of the weights for speed. Mapping the file too would keep both in memory.
+        self.llm = Llama(path, n_ctx=1024, n_threads=2, use_mmap=False, verbose=False)
+        forget(path)
+
+    def close(self):
+        self.llm.close()
 
     def reply(self, turns, emotion, changed=True):
         """Answer the last turn. Turns are (who, words) with who either 'user' or 'assistant'.

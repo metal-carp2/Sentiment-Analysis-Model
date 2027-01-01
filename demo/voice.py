@@ -1,10 +1,13 @@
 """Recording to emotion scores: the first 21 layers of Whisper large-v3 and a small classifier."""
+import ctypes
+import gc
 import json
 import math
 import os
 import struct
 import sys
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 import librosa
 import numpy as np
@@ -80,6 +83,18 @@ def forget(path):
             os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
 
 
+@contextmanager
+def only(model):
+    """Use a model, then free its memory. The demo holds one model at a time to fit a small server."""
+    try:
+        yield model
+    finally:
+        model.close()
+        gc.collect()
+        if sys.platform == 'linux':
+            ctypes.CDLL('libc.so.6').malloc_trim(0)  # hand freed memory back to the system
+
+
 class Listener:
     """Mean and spread over time of Whisper's middle layers, 2,560 numbers per phrase.
 
@@ -104,6 +119,9 @@ class Listener:
     def tensor(self, name):
         shape, start = self.index[name]
         return torch.from_numpy(np.fromfile(self.path, np.float16, math.prod(shape), offset=start).reshape(shape))
+
+    def close(self):
+        self.layer = self.front = self.places = None
 
     @torch.inference_mode()
     def __call__(self, phrases, progress=lambda share: None):

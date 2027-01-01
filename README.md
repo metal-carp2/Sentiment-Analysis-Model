@@ -95,9 +95,9 @@ These are still acted clips. The simulation leaves out background noise, echo an
 
 ## Demo
 
-[demo/app.py](demo/app.py) is a Streamlit page that acts out a support call. It first plays a RAVDESS actor the demo model never trained on, names the emotion and lets the agent answer out loud. Then you call: you speak first, and the agent replies to your words and your tone.
+[demo/app.py](demo/app.py) is a Streamlit page that walks through one call to a real estate agency. A RAVDESS actor the demo model never trained on speaks, Whisper base writes down the words, and the emotion model reads the tone of voice. A small language model then answers a customer question with that emotion in mind, and the browser reads the answer aloud. RAVDESS actors only say fixed sentences, so the customer questions are samples.
 
-It adapts to your voice while you talk. The usual way is to subtract a person's average clip, which fails when most of their clips share one mood: a calm caller's average is calm, so calm disappears. Here each phrase first gives up what its guessed emotion usually adds, and only the rest counts as the speaker's own voice. The guesses and the voice are refined together, from the first phrase on.
+The emotion model gets used to a speaker as it hears more of them. The usual way is to subtract a person's average clip, which fails when most of their clips share one mood: a calm caller's average is calm, so calm disappears. Here each phrase first gives up what its guessed emotion usually adds, and only the rest counts as the speaker's own voice. The guesses and the voice are refined together, from the first phrase on.
 
 I tested this by playing 20 clips from each unheard RAVDESS actor in order and scoring each clip with only the clips so far. Whisper features only, settings picked on other actors, ten random orders per actor.
 
@@ -109,7 +109,7 @@ I tested this by playing 20 clips from each unheard RAVDESS actor in order and s
 
 The gain over not adapting is clear only for mixed moods (95% interval 0.4 to 3.3 points). On the calm orders it is too small to call. What the method does reliably is avoid the collapse.
 
-Whisper base turns speech into text, [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies, and the browser reads them aloud. When the caller's mood changes, a fixed opening line acknowledges it. The agent is a small model with no access to real orders, and it sometimes asks for something twice.
+[Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies. For an angry, sad, worried, surprised or disgusted caller, a fixed opening line comes first.
 
 To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. It fits the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
 

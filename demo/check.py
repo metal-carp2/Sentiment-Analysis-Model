@@ -7,16 +7,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import librosa
 import numpy as np
-from demo.agent import Agent
-from demo.voice import ALL, RATE, Judge, Listener, download
+from demo.agent import Agent, Ears, fetch
+from demo.voice import ALL, RATE, Judge, Listener, download, only
 from research.corpora import load
 
-CALLS = (('My package was supposed to be here three days ago and nobody is telling me anything!', 'angry'), ('It is order four five two one.', 'angry'),
-         ('It was due on Monday.', 'neutral'), ('Okay, thank you.', 'calm')), (('Hi, I got charged twice for the same pair of shoes.', 'fear'), ('The first was on Friday and then again on Saturday.', 'sad')), (
-         ('The blender you sent me came broken.', 'sad'), ('The glass is cracked.', 'sad')), (('Hello? I need some help.', 'angry'),), (('Hello? I need some help.', 'happy'),)
+CALLS = ((('The heating in my apartment has been broken for two weeks and nobody has come to fix it.', 'angry'), ('It is 12 Oak Street.', 'neutral')),
+         (('I moved out a month ago and I still have not got my deposit back.', 'sad'),), (('Can I come and see the house on Oak Street?', 'happy'),))
 
 
-LIMIT = 2.2  # GB. Streamlit stops an app near 2.7 GB, and it counts memory that Linux could take back.
+LIMIT = 2.  # GB. Streamlit stops an app near 2.7 GB, and it counts memory that Linux could take back.
 
 
 def memory(stage, limit=None):
@@ -32,32 +31,34 @@ def memory(stage, limit=None):
 
 def main():
     files = sorted((ROOT/'samples').glob('*.wav'))  # neutral, happy, angry
-    start = time.time()
     memory('at the start')
-    listener, judge = Listener(download()), Judge()
-    memory('with the voice model')
-    agent = Agent()
-    memory('with the agent')
-    print(f'loaded in {time.time()-start:.0f}s')
+    voice, (llm, ears) = download(), fetch()
     start = time.time()
-    x = listener([load(f).astype(np.float32) for f in files])
-    print(f'{(time.time()-start)/len(files):.1f}s per phrase')
-    memory('after listening')
+    with only(Ears(ears)) as model:
+        print('words:', model.transcribe(librosa.load(files[2], sr=RATE)[0]), f'{time.time()-start:.1f}s')
+        memory('with speech to text')
+    start, judge = time.time(), Judge()
+    with only(Listener(voice)) as listener:
+        x = listener([load(f).astype(np.float32) for f in files])
+        print(f'{(time.time()-start)/len(files):.1f}s per phrase')
+        memory('with the voice model')
     study = judge.saved['sample_features']
     for name, score in (('stranger', judge.stranger), ('adapted', lambda part: judge(np.concatenate([judge.saved['example_features'], part]))[-3:])):
         p, change = score(x), np.abs(score(x)-score(study)).max()
         print(name, [(ALL[q.argmax()], round(float(q.max()), 2)) for q in p], 'largest change from the study', round(float(change), 3))
         assert change < .1
     start = time.time()
-    print('words:', agent.transcribe(librosa.load(files[2], sr=RATE)[0]), f'{time.time()-start:.1f}s')
-    for lines in CALLS:
-        turns = []
-        for words, emotion in lines:
-            turns.append(('user', words))
-            start = time.time()
-            turns.append(('assistant', agent.reply(turns, emotion)))
-            print(f'[{emotion}] {words}\n    {turns[-1][1]} ({time.time()-start:.1f}s)')
-            assert turns[-1][1]
+    with only(Agent(llm)) as agent:
+        print(f'language model loaded in {time.time()-start:.1f}s')
+        for lines in CALLS:
+            turns = []
+            for words, emotion in lines:
+                turns.append(('user', words))
+                start = time.time()
+                turns.append(('assistant', agent.reply(turns, emotion)))
+                print(f'[{emotion}] {words}\n    {turns[-1][1]} ({time.time()-start:.1f}s)')
+                assert turns[-1][1]
+        memory('with the language model')
     memory('at the end', LIMIT)
 
 
