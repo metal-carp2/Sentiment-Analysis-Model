@@ -95,7 +95,7 @@ except KeyboardInterrupt:
 finally:
     print("Saving audio to output.wav...")
     # Combine the remaining buffered audio data into a single stream
-    wf = wave.open("output.mp3", 'wb')
+    wf = wave.open("output.wav", 'wb')
     wf.setnchannels(param.CHANNELS)
     wf.setsampwidth(audio.get_sample_size(param.FORMAT))
     wf.setframerate(param.SAMPLE_RATE)

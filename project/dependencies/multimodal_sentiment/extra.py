@@ -172,7 +172,7 @@ def extract_dataset3(audio, text):
     dialogue_embeddings = model.encode(preprocess_for_sentence_transformers(text), show_progress_bar=False, batch_size=64)  # Batching for speed
 
     vader_ratings = sentiment_percentages(text)
-    avg_mfcc = np.mean(mfcc.T, axis=1)
+    avg_mfcc = np.mean(mfcc, axis=1)
     return avg_mfcc, dialogue_embeddings, vader_ratings
 
 def extract_dataset2(audio, text):

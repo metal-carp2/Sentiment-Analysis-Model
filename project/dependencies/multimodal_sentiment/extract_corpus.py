@@ -6,7 +6,7 @@ spread and movement over time, which mean pooling discards.
 """
 import argparse
 import csv
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sys
 import numpy as np
 import librosa
@@ -35,6 +35,15 @@ def speaker_of(path):
     return 'tess', corpus.split('_')[0]
 
 
+def locate(indexed, audio_root=None):
+    """The index stores absolute Windows paths. With --audio-root, keep only the corpus
+    folder and file name so the same index works on any machine."""
+    if audio_root is None:
+        return Path(indexed)
+    parts = PureWindowsPath(indexed).parts
+    return Path(audio_root)/parts[-2]/parts[-1]
+
+
 def extract(path):
     y, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
     if len(y) < 2048 or not np.isfinite(y).all():
@@ -59,14 +68,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--index', type=Path, default=ROOT/'Combined_Dataset.csv')
     parser.add_argument('--output', type=Path, default=ROOT/'work/corpus-features.npz')
+    parser.add_argument('--audio-root', type=Path,
+                        help='Folder holding Actor_01, AudioWAV, ALL, OAF_angry and so on; replaces the paths in the index')
     parser.add_argument('--jobs', type=int, default=-1)
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Output already exists; choose a new path.')
 
     rows = [r for r in csv.DictReader(args.index.open(encoding='utf-8')) if r['Emotions'] in LABELS]
-    usable = [(Path(r['Path']), r['Emotions']) for r in rows if Path(r['Path']).is_file()]
+    located = [(locate(r['Path'], args.audio_root), r['Emotions']) for r in rows]
+    usable = [(path, label) for path, label in located if path.is_file()]
     print(f'{len(rows)} rows carry a wanted label; {len(usable)} of those exist on disk.')
+
+    if not usable:
+        raise SystemExit('No audio found. Point --audio-root at the extracted corpora.')
 
     check_matches_runtime([path for path, _ in usable[:5]])
     print('First 40 columns match speech_emotion.models.features.')

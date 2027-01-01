@@ -19,7 +19,7 @@ class AudioDataSet(list):
         return data + noise_level * np.random.randn(len(data))
 
     def stretch(self, data, rate=0.8):
-        return librosa.effects.time_stretch(data, rate)
+        return librosa.effects.time_stretch(data, rate=rate)
 
     def pitch(self, data, sample_rate, n_steps=2):
         return librosa.effects.pitch_shift(data, sr=sample_rate, n_steps=n_steps)
