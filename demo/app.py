@@ -96,8 +96,8 @@ def walk(caller):
         with st.spinner('Listening to the voice. This takes about 20 seconds the first time.'):
             before, after = desk()('emotion', caller)
         left, right = st.columns(2)
-        for side, title, p, note in ((left, 'First hearing', before, 'This setting is right on 83% of test clips.'),
-                                     (right, 'Knows the speaker', after, 'This setting is right on 89% of test clips. It uses 60 clips of the speaker, with no emotion labels.')):
+        for side, title, p, note in ((left, 'First hearing', before, '83% accurate in testing: 1,197 of 1,440 clips, each heard on its own.'),
+                                     (right, 'Knows the speaker', after, '89% accurate in testing: 1,278 of 1,440 clips, using 60 unlabelled clips of each speaker.')):
             with side:
                 best = top(p)
                 mark = 'right' if best == truth else f'wrong, the actor was playing {truth}'
