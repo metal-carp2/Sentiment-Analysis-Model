@@ -19,6 +19,11 @@ def free_memory():
         torch.mps.empty_cache()
 
 
+def mixed(place):
+    """Half precision on NVIDIA cards, full precision elsewhere."""
+    return torch.autocast('cuda', torch.bfloat16, enabled=torch.device(place).type == 'cuda')
+
+
 def log_mel(clip, mels=64):
     """Log-mel frames, scaled per clip so recording level and channel matter less."""
     power = librosa.feature.melspectrogram(y=clip, sr=RATE, n_fft=400, hop_length=160, n_mels=mels)
@@ -80,7 +85,7 @@ def logits(model, items, size=16, multiple=1):
     model.eval()
     place = next(model.parameters()).device
     out = None
-    with torch.no_grad():
+    with torch.no_grad(), mixed(place):
         for group in batches([len(i) for i in items], size):
             x, lengths = collate([items[i] for i in group], multiple)
             part = model(x.to(place), lengths.to(place)).float().cpu().numpy()
@@ -110,8 +115,9 @@ def train(model, items, y, val_items, y_val, *, epochs, size, groups, augment=No
         for group in batches([len(i) for i in items], size, rng):
             chosen = [items[i] if augment is None else augment(items[i], rng) for i in group]
             x, lengths = collate(chosen, multiple)
-            loss = F.cross_entropy(model(x.to(place), lengths.to(place)), y[group].to(place),
-                                   label_smoothing=smoothing, reduction='none')
+            with mixed(place):
+                scores = model(x.to(place), lengths.to(place))
+            loss = F.cross_entropy(scores.float(), y[group].to(place), label_smoothing=smoothing, reduction='none')
             if weights is not None:
                 loss = loss*weights[group].to(place)
             loss = loss.mean()
