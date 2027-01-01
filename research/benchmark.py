@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from research.corpora import ALL, build
 from research.models import SpectrogramNet, WavLMClassifier
-from research.training import augment_audio, augment_mel, device, log_mels, logits, train
+from research.training import augment_audio, augment_mel, device, free_memory, log_mels, logits, train
 
 # Actor folds of Luna-Jimenez et al. 2021.
 FOLDS = ((2, 5, 14, 15, 16), (3, 6, 7, 13, 18), (10, 11, 12, 19, 20), (8, 17, 21, 23, 24), (1, 4, 9, 22))
@@ -54,6 +54,8 @@ def pretrain(args, data, y):
     print(f'CREMA-D, {len(test)} unheard speakers: accuracy {(scores.argmax(1) == y[te]).mean():.3f} on {len(te)} clips', flush=True)
     np.savez(args.data/f'crema-seed{args.seed}.npz', logits=scores, y=y[te], speaker=data['speaker'][te])
     torch.save(model.state_dict(), path)
+    del model
+    free_memory()
     return path
 
 
@@ -104,6 +106,7 @@ def main():
         np.savez(out, logits=result, y=y[te], index=te, val_logits=dev, val_y=y[va], val_index=va)
         print(f'fold {fold} val {(dev.argmax(1) == y[va]).mean():.3f} test {(result.argmax(1) == y[te]).mean():.3f}', flush=True)
         del model
+        free_memory()
 
 
 if __name__ == '__main__':

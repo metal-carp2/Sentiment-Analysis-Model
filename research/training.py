@@ -13,6 +13,12 @@ def device():
     return 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 
 
+def free_memory():
+    """MPS keeps buffers for every batch shape it has seen, which can outgrow RAM."""
+    if torch.backends.mps.is_available():
+        torch.mps.empty_cache()
+
+
 def log_mel(clip, mels=64):
     """Log-mel frames, scaled per clip so recording level and channel matter less."""
     power = librosa.feature.melspectrogram(y=clip, sr=RATE, n_fft=400, hop_length=160, n_mels=mels)
@@ -81,6 +87,7 @@ def logits(model, items, size=32, multiple=1):
             if out is None:
                 out = np.zeros((len(items), part.shape[1]), np.float32)
             out[group] = part
+    free_memory()
     return out
 
 
@@ -115,6 +122,8 @@ def train(model, items, y, val_items, y_val, *, epochs, size, groups, augment=No
             schedule.step()
             running += loss.item()*len(group)
             step += 1
+            if step % 20 == 0:
+                free_memory()
         predicted = logits(model, val_items, multiple=multiple).argmax(1)
         score = float(np.mean([(predicted[y_val == c] == c).mean() for c in np.unique(y_val)]))
         log(f'  epoch {epoch+1}/{epochs} loss {running/len(items):.3f} val recall {score:.3f} ({time.time()-start:.0f}s)', flush=True)
