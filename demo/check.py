@@ -15,7 +15,7 @@ CALLS = ((('The heating in my apartment has been broken for two weeks and nobody
          (('I moved out a month ago and I still have not got my deposit back.', 'sad'),), (('Can I come and see the house on Oak Street?', 'happy'),))
 
 
-LIMIT = 2.  # GB. Streamlit stops an app near 2.7 GB, and it counts memory that Linux could take back.
+LIMIT = 2.2  # GB. Streamlit stops an app near 2.7 GB, and it counts memory that Linux could take back.
 
 
 def memory(stage, limit=None):

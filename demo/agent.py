@@ -33,7 +33,9 @@ OPENERS = {'angry': "I'm really sorry about this, and I want to get it sorted.",
 def fetch():
     """Download both models, once. Returns the paths of the language model and the speech to text model."""
     from huggingface_hub import hf_hub_download, snapshot_download
-    return hf_hub_download(**LLM), snapshot_download(**EARS)
+    llm, ears = hf_hub_download(**LLM), snapshot_download(**EARS)
+    forget(llm)
+    return llm, ears
 
 
 class Ears:

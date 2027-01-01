@@ -73,6 +73,7 @@ def download(progress=lambda share: None):
         partial.unlink()
         raise OSError('The download was cut short. Try again.')
     partial.replace(path)
+    forget(path)
     return path
 
 
@@ -80,6 +81,7 @@ def forget(path):
     """Ask Linux to drop its cached copy of a file, which can count towards a memory limit."""
     if hasattr(os, 'posix_fadvise'):
         with open(path, 'rb') as file:
+            os.fsync(file.fileno())
             os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
 
 
