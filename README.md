@@ -111,7 +111,7 @@ The gain over not adapting is clear only for mixed moods (95% interval 0.4 to 3.
 
 Whisper base turns speech into text, [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies, and the browser reads them aloud. When the caller's mood changes, a fixed opening line acknowledges it. The agent is a small model with no access to real orders, and it sometimes asks for something twice.
 
-To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file and Python 3.12. It fits the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
+To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. It fits the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
 
 ## Limits
 
