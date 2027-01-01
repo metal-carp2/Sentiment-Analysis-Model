@@ -1,20 +1,18 @@
 """The support agent: speech to text, and a small language model that answers."""
+import os
 import re
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from demo.voice import RATE, forget
 
 LLM = {'repo_id': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'filename': 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
        'revision': '91cad51170dc346986eccefdc2dd33a9da36ead9'}
 EARS = {'repo_id': 'Systran/faster-whisper-base.en', 'revision': '3d3d5dee26484f91867d81cb899cfcf72b96be6c'}
 
 RULES = ('You are Sam, a phone agent for a real estate agency that rents and sells homes. You are on a live call and your words are read aloud. '
-         'Reply with one short sentence that shows you understood, then ask one question that fits their problem. '
-         'For a repair, ask for the address. For a deposit, ask for the date they moved out or the address. For a viewing, ask which day suits them. '
-         'Never ask for something the caller already told you. Never claim you have checked, booked or fixed anything, because you cannot. '
-         'Plain speech only.')
+         'Reply with one short sentence that shows you understood the problem, then ask one question. '
+         'Never claim you have checked, booked or fixed anything, because you cannot. Plain speech only.')
+# What the caller says, and what the agent should find out.
+QUESTIONS = {'A repair': ('The heating in my apartment has been broken for two weeks and nobody has come to fix it.', 'Ask for the address of the apartment.'),
+             'A deposit': ('I moved out a month ago and I still have not got my deposit back.', 'Ask for the address of the apartment they moved out of.'),
+             'A viewing': ('I have asked twice to see the two-bedroom house on Oak Street. Can I come this week?', 'Ask which day this week suits them.')}
 TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to the fix.',
         'disgust': 'The caller sounds fed up. Apologise once and get to the fix.',
         'fear': 'The caller sounds worried. Reassure them first.',
@@ -30,50 +28,38 @@ OPENERS = {'angry': "I'm really sorry about this, and I want to get it sorted.",
            'surprise': "I can see that was unexpected."}
 
 
-def fetch():
-    """Download both models, once. Returns the paths of the language model and the speech to text model."""
-    from huggingface_hub import hf_hub_download, snapshot_download
-    llm, ears = hf_hub_download(**LLM), snapshot_download(**EARS)
-    forget(llm)
-    return llm, ears
+def forget(path):
+    """Ask Linux to drop its cached copy of a file, which can count towards a memory limit."""
+    if hasattr(os, 'posix_fadvise'):
+        with open(path, 'rb') as file:
+            os.fsync(file.fileno())
+            os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
 
 
-class Ears:
-    """Speech to text."""
-
-    def __init__(self, path):
-        from faster_whisper import WhisperModel
-        self.model = WhisperModel(path, device='cpu', compute_type='int8', cpu_threads=2)
-
-    def transcribe(self, audio):
-        """Words in a 16 kHz recording."""
-        parts, _ = self.model.transcribe(audio, beam_size=1, language='en', condition_on_previous_text=False)
-        return ' '.join(p.text.strip() for p in parts)
-
-    def close(self):
-        self.model.model.unload_model()
+def transcribe(audio):
+    """Words in a 16 kHz recording."""
+    from faster_whisper import WhisperModel
+    from huggingface_hub import snapshot_download
+    parts, _ = WhisperModel(snapshot_download(**EARS), device='cpu', compute_type='int8', cpu_threads=2).transcribe(
+        audio, beam_size=1, language='en', condition_on_previous_text=False)
+    return ' '.join(p.text.strip() for p in parts)
 
 
 class Agent:
-    def __init__(self, path):
+    def __init__(self):
+        from huggingface_hub import hf_hub_download
         from llama_cpp import Llama
+        path = hf_hub_download(**LLM)
         # llama.cpp makes a rearranged copy of the weights for speed. Mapping the file too would keep both in memory.
         self.llm = Llama(path, n_ctx=1024, n_threads=2, use_mmap=False, verbose=False)
         forget(path)
 
-    def close(self):
-        self.llm.close()
-
-    def reply(self, turns, emotion, changed=True):
-        """Answer the last turn. Turns are (who, words) with who either 'user' or 'assistant'.
-
-        When the caller's mood has just changed, a fixed opening line acknowledges it.
-        """
-        chat = [{'role': 'system', 'content': f'{RULES} {TONE.get(emotion, "")}'.strip()}]
-        chat += [{'role': who, 'content': words} for who, words in turns[-8:]]
+    def reply(self, topic, emotion=''):
+        """Answer one of QUESTIONS. For some moods a fixed opening line comes first."""
+        question, ask = QUESTIONS[topic]
+        chat = [{'role': 'system', 'content': ' '.join(filter(None, (RULES, ask, TONE.get(emotion))))}, {'role': 'user', 'content': question}]
         out = self.llm.create_chat_completion(chat, max_tokens=80, temperature=0, repeat_penalty=1.1)
-        text = finish(out['choices'][0]['message']['content'])
-        return greet(text, emotion) if changed else text
+        return greet(finish(out['choices'][0]['message']['content']), emotion)
 
 
 def greet(text, emotion):

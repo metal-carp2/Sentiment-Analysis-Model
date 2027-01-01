@@ -1,13 +1,10 @@
 """Recording to emotion scores: the first 21 layers of Whisper large-v3 and a small classifier."""
-import ctypes
-import gc
 import json
 import math
 import os
 import struct
 import sys
 import urllib.request
-from contextlib import contextmanager
 from pathlib import Path
 import librosa
 import numpy as np
@@ -18,6 +15,7 @@ from torch.nn import functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from demo.agent import forget
 from research.corpora import ALL, RATE, prepare
 from research.models import WavLMClassifier
 
@@ -77,26 +75,6 @@ def download(progress=lambda share: None):
     return path
 
 
-def forget(path):
-    """Ask Linux to drop its cached copy of a file, which can count towards a memory limit."""
-    if hasattr(os, 'posix_fadvise'):
-        with open(path, 'rb') as file:
-            os.fsync(file.fileno())
-            os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
-
-
-@contextmanager
-def only(model):
-    """Use a model, then free its memory. The demo holds one model at a time to fit a small server."""
-    try:
-        yield model
-    finally:
-        model.close()
-        gc.collect()
-        if sys.platform == 'linux':
-            ctypes.CDLL('libc.so.6').malloc_trim(0)  # hand freed memory back to the system
-
-
 class Listener:
     """Mean and spread over time of Whisper's middle layers, 2,560 numbers per phrase.
 
@@ -122,9 +100,6 @@ class Listener:
         shape, start = self.index[name]
         return torch.from_numpy(np.fromfile(self.path, np.float16, math.prod(shape), offset=start).reshape(shape))
 
-    def close(self):
-        self.layer = self.front = self.places = None
-
     @torch.inference_mode()
     def __call__(self, phrases, progress=lambda share: None):
         rows = []
@@ -145,7 +120,6 @@ class Listener:
                     found.append(torch.cat([heard.mean(0), heard.var(0, correction=0).clamp_min(1e-8).sqrt()]))
                 progress((i+(k+1)/LAYERS[-1])/len(phrases))
             rows.append(torch.stack(found).mean(0).numpy())
-        forget(self.path)
         return np.stack(rows)
 
 
