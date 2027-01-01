@@ -5,6 +5,7 @@ torch @ https://download.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp314-cp314-many
 llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38/llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
 streamlit==1.69.0
 faster-whisper==1.2.1
+piper-tts==1.9.3
 transformers==4.57.6
 numpy==1.26.4 ; python_version < "3.14"
 numpy==2.5.5 ; python_version >= "3.14"

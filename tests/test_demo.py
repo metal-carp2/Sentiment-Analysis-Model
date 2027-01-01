@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from demo.agent import OPENERS, TONE, finish, greet
+from demo.agent import CALLERS, OPENERS, TONE, finish, greet
 from demo.voice import ALL, LAYERS, RATE, Judge, phrases, wanted
 
 
@@ -26,12 +26,13 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(len(clips), 3)
         self.assertLessEqual(max(map(len, clips)), 6*RATE)
 
-    def test_example_speaker_is_read_correctly(self):
+    def test_callers_get_the_expected_emotions(self):
         judge = Judge()
-        x, more = judge.saved['sample_features'], judge.saved['example_features']
-        for p in (judge.stranger(x), judge(x), judge(np.concatenate([more, x]))[-3:]):
-            np.testing.assert_allclose(p.sum(1), 1, rtol=1e-5)
-            self.assertEqual([ALL[i] for i in p.argmax(1)], ['neutral', 'happy', 'angry'])
+        x, acted = judge.saved['sample_features'], [caller[1] for caller in CALLERS]
+        first, known = judge.stranger(x), judge.known(x, judge.saved['voice_mean'], judge.saved['voice_spread'])
+        np.testing.assert_allclose(known.sum(1), 1, rtol=1e-5)
+        self.assertEqual([ALL[i] for i in known.argmax(1)], acted)
+        self.assertEqual([ALL[i] == mood for i, mood in zip(first.argmax(1), acted)], [True, False, True, True, True, True])
 
     def test_adapting_finds_the_voice_under_a_one_sided_mood(self):
         """Six calm phrases from a shifted voice: plain averaging would erase the calm, this should not."""

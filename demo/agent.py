@@ -1,18 +1,32 @@
 """The support agent: speech to text, and a small language model that answers."""
+import io
 import os
 import re
+import wave
 
 LLM = {'repo_id': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF', 'filename': 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
        'revision': '91cad51170dc346986eccefdc2dd33a9da36ead9'}
+VOICE = {'repo_id': 'rhasspy/piper-voices', 'filename': 'en/en_US/kristin/medium/en_US-kristin-medium.onnx', 'revision': '8d2c956a41f53fda9e69322732b123196795ab29'}
 EARS = {'repo_id': 'Systran/faster-whisper-base.en', 'revision': '3d3d5dee26484f91867d81cb899cfcf72b96be6c'}
 
 RULES = ('You are Sam, a phone agent for a real estate agency that rents and sells homes. You are on a live call and your words are read aloud. '
          'Reply with one short sentence that shows you understood the problem, then ask one question. '
          'Never claim you have checked, booked or fixed anything, because you cannot. Plain speech only.')
-# What the caller says, and what the agent should find out.
-QUESTIONS = {'A repair': ('The heating in my apartment has been broken for two weeks and nobody has come to fix it.', 'Ask for the address of the apartment.'),
-             'A deposit': ('I moved out a month ago and I still have not got my deposit back.', 'Ask for the address of the apartment they moved out of.'),
-             'A viewing': ('I have asked twice to see the two-bedroom house on Oak Street. Can I come this week?', 'Ask which day this week suits them.')}
+# Clip, acted emotion, question, and what the agent should find out. Actors and clips were drawn at random.
+CALLERS = (
+    ('03-01-05-02-01-02-03.wav', 'angry', 'The heating in my apartment has been broken for two weeks and nobody has come to fix it.',
+     'Ask for the address of the apartment.'),
+    ('03-01-04-02-02-02-12.wav', 'sad', 'I moved out a month ago and I still have not got my deposit back.',
+     'Ask for the address of the apartment they moved out of.'),
+    ('03-01-03-02-01-02-13.wav', 'happy', 'My offer on the house on Oak Street was accepted. What happens next?',
+     'Ask which day they can come in to go over the paperwork.'),
+    ('03-01-06-01-02-01-02.wav', 'fear', 'There is water coming through my ceiling and it is getting worse.',
+     'Ask for the address of the apartment.'),
+    ('03-01-08-01-02-02-01.wav', 'surprise', 'My rent just went up by two hundred dollars and nobody told me.',
+     'Ask for the address of the apartment.'),
+    ('03-01-02-02-02-01-24.wav', 'calm', 'I would like to see the two-bedroom apartment on Mill Road this week.',
+     'Ask which day this week suits them.'),
+)
 TONE = {'angry': 'The caller sounds angry. Apologise once, stay calm, and get to the fix.',
         'disgust': 'The caller sounds fed up. Apologise once and get to the fix.',
         'fear': 'The caller sounds worried. Reassure them first.',
@@ -45,6 +59,17 @@ def transcribe(audio):
     return ' '.join(p.text.strip() for p in parts)
 
 
+def speak(text):
+    """The text read aloud by Piper, as WAV bytes."""
+    from huggingface_hub import hf_hub_download
+    from piper import PiperVoice
+    hf_hub_download(**{**VOICE, 'filename': VOICE['filename']+'.json'})
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as file:
+        PiperVoice.load(hf_hub_download(**VOICE)).synthesize_wav(text, file)
+    return out.getvalue()
+
+
 class Agent:
     def __init__(self):
         from huggingface_hub import hf_hub_download
@@ -54,9 +79,9 @@ class Agent:
         self.llm = Llama(path, n_ctx=1024, n_threads=2, use_mmap=False, verbose=False)
         forget(path)
 
-    def reply(self, topic, emotion=''):
-        """Answer one of QUESTIONS. For some moods a fixed opening line comes first."""
-        question, ask = QUESTIONS[topic]
+    def reply(self, caller, emotion=''):
+        """Answer one of CALLERS. For some moods a fixed opening line comes first."""
+        _, _, question, ask = CALLERS[caller]
         chat = [{'role': 'system', 'content': ' '.join(filter(None, (RULES, ask, TONE.get(emotion))))}, {'role': 'user', 'content': question}]
         out = self.llm.create_chat_completion(chat, max_tokens=80, temperature=0, repeat_penalty=1.1)
         return greet(finish(out['choices'][0]['message']['content']), emotion)

@@ -1,4 +1,4 @@
-"""Adapt to a speaker while they talk. Writes docs/live.json and the demo's demo/emotions.npz.
+"""Adapt to a speaker while they talk. Writes docs/live.json, or demo/emotions.npz with --demo.
 
 Uses Whisper features alone. Each test actor "calls" with 20 clips in a random order, and clip n is
 scored knowing only clips 1 to n. Settings are chosen on the other actors of each fold.
@@ -22,7 +22,7 @@ LENGTH = 20
 QUIET = [ALL.index('neutral'), ALL.index('calm')]
 CALLS = ('mixed', 'mostly_calm', 'calm_start')
 SETTINGS = list(product((1, 3, 8), (1, 3), (0, 2, 6)))  # prior, rounds, trust
-SAMPLES = [0, 12, 28]  # the clips in samples/: neutral, happy, angry
+DEMO = ((3, 33), (12, 27), (13, 17), (2, 38), (1, 55), (24, 10))  # actor and clip of demo/agent.py's callers, drawn at random
 
 
 def regression(x, y):
@@ -43,7 +43,24 @@ def fit(x, y, speaker):
     out = {'centre': centre, 'typical': typical, 'emotions': np.stack([own[y == k].mean(0) for k in range(len(ALL))])}
     out['stranger_weight'], out['stranger_bias'] = regression(u, y)
     out['adapted_weight'], out['adapted_bias'] = regression(own, y)
+    out['known_weight'], out['known_bias'] = regression(np.concatenate([scaled(x[speaker == s]) for s in voices]), np.concatenate([y[speaker == s] for s in voices]))
     return out
+
+
+def scaled(x):
+    """One speaker's clips, in units of that speaker's own average and spread."""
+    return (x-x.mean(0))/(x.std(0)+1e-5)
+
+
+def sixty(x, y, speaker, fold):
+    """Right answers on a fold's actors: each clip alone, and with all 60 of the actor's clips known."""
+    test = np.isin(speaker, [f'ravdess:{a:02d}' for a in FOLDS[fold]])
+    judge, right = Judge({**fit(x[~test], y[~test], speaker[~test]), 'settings': (1, 1, 0)}), [0, 0]
+    for s in sorted(set(speaker[test].tolist())):
+        mine, truth = x[speaker == s], y[speaker == s]
+        for i, p in enumerate((judge.stranger(mine), judge.known(mine, mine.mean(0), mine.std(0)+1e-5))):
+            right[i] += int((p.argmax(1) == truth).sum())
+    return right
 
 
 def calls(y, seed, draws):
@@ -104,14 +121,27 @@ def outer(x, y, speaker, fold):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, required=True)
+    parser.add_argument('--demo', action='store_true', help="only fit the demo's classifier, without the demo's six actors")
     parser.add_argument('--jobs', type=int, default=5)
     args = parser.parse_args()
     with np.load(args.data/'ensemble-none.npz') as saved:
         y, speaker = saved['y'], saved['speaker']
     x = np.load(args.data/'frozen-whisper-large-v3.npy', mmap_mode='r')[:, LAYERS[0]:LAYERS[-1]+1].astype(np.float32).mean(1)
-    example = speaker == 'ravdess:01'
-    *folds, final = Parallel(n_jobs=args.jobs)([delayed(outer)(x, y, speaker, f) for f in range(5)]+[delayed(choose)(x[~example], y[~example], speaker[~example])])
-    result = {'settings': [[int(v) for v in best] for best, _ in folds], 'demo_settings': [int(v) for v in final], 'calls': {}}
+    held = np.isin(speaker, [f'ravdess:{a:02d}' for a, _ in DEMO])
+    counts = np.sum(Parallel(n_jobs=args.jobs)(delayed(sixty)(x, y, speaker, f) for f in range(5)), 0).tolist()
+    totals = {'clips': len(y), 'first_hearing': counts[0], 'knowing_60_clips': counts[1]}
+    print(totals)
+    if args.demo:
+        best = choose(x[~held], y[~held], speaker[~held])
+        own = [x[speaker == f'ravdess:{actor:02d}'] for actor, _ in DEMO]
+        np.savez_compressed(ROOT/'demo/emotions.npz', settings=np.array(best), sample_features=np.stack([o[clip] for o, (_, clip) in zip(own, DEMO)]),
+                            voice_mean=np.stack([o.mean(0) for o in own]), voice_spread=np.stack([o.std(0)+1e-5 for o in own]),
+                            **{k: v.astype(np.float32) for k, v in fit(x[~held], y[~held], speaker[~held]).items()})
+        file = ROOT/'docs/live.json'
+        file.write_text(json.dumps({**json.loads(file.read_text(encoding='utf-8')), 'totals': totals}, indent=1)+'\n', encoding='utf-8')
+        return
+    folds = Parallel(n_jobs=args.jobs)(delayed(outer)(x, y, speaker, f) for f in range(5))
+    result = {'totals': totals, 'settings': [[int(v) for v in best] for best, _ in folds], 'calls': {}}
     pick = np.random.default_rng(0).integers(0, 24, (10000, 24))
     for kind in CALLS:
         rows = {name: np.concatenate([found[name, kind] for _, found in folds]) for name in ('stranger', 'simple', 'adapted')}
@@ -120,11 +150,7 @@ def main():
                                            'all': float(r.mean())} for name, r in rows.items()},
                                  'gain_ci95': np.percentile(gain[pick].mean(1), [2.5, 97.5]).tolist()}
     (ROOT/'docs/live.json').write_text(json.dumps(result, indent=1)+'\n', encoding='utf-8')
-    others = np.setdiff1d(np.arange(60), SAMPLES)
-    np.savez_compressed(ROOT/'demo/emotions.npz', settings=np.array(final),
-                        **{k: v.astype(np.float32) for k, v in fit(x[~example], y[~example], speaker[~example]).items()},
-                        sample_features=x[example][SAMPLES], example_features=x[example][np.random.default_rng(0).permutation(others)[:12]])
-    print(result['settings'], result['demo_settings'])
+    print(result['settings'])
     for kind, r in result['calls'].items():
         print(kind, {n: {k: round(v, 3) for k, v in r[n].items() if k != 'by_position'} for n in ('stranger', 'simple', 'adapted')}, 'gain', np.round(r['gain_ci95'], 3))
 

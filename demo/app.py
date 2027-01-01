@@ -1,6 +1,7 @@
 """Streamlit demo: a real estate agent that answers a caller's tone as well as their words. Run: streamlit run demo/app.py"""
-import json
+import base64
 import subprocess
+import json
 import sys
 import threading
 import time
@@ -13,45 +14,52 @@ import numpy as np
 import pandas as pd
 import soundfile as sf
 import streamlit as st
-from demo.agent import QUESTIONS
+from demo.agent import CALLERS
 
-CLIPS = {'Angry': ('03-01-05-01-01-01-01.wav', 'angry'), 'Happy': ('03-01-03-01-01-01-01.wav', 'happy'), 'Neutral': ('03-01-01-01-01-01-01.wav', 'neutral')}
-
-
-@st.cache_resource
-def turn():
-    """One step runs at a time, even with several visitors."""
-    return threading.Lock()
+CODE = 'https://github.com/metal-carp2/Sentiment-Analysis-Model/tree/feat/pytorch-baseline'
 
 
-def step(*args):
-    """Run demo/steps.py and return its answer. A separate process gives all its memory back."""
-    with turn():
-        done = subprocess.run([sys.executable, '-W', 'ignore', str(ROOT/'demo/steps.py'), *args], capture_output=True, text=True)
-    if done.returncode:
-        raise RuntimeError(f'The {args[0]} step failed: {done.stderr[-1500:]}')
-    return json.loads(done.stdout.splitlines()[-1])
+class Desk:
+    """Runs demo/steps.py, one step at a time for all visitors, and keeps the answers.
+
+    Each step is a separate process, so its memory is free again when it ends.
+    """
+
+    def __init__(self):
+        self.answers, self.lock = {}, threading.Lock()
+        self('download')
+        threading.Thread(target=self.prepare, daemon=True).start()
+
+    def __call__(self, *args):
+        args = tuple(map(str, args))
+        with self.lock:
+            if args not in self.answers:
+                done = subprocess.run([sys.executable, '-W', 'ignore', str(ROOT/'demo/steps.py'), *args], capture_output=True, text=True)
+                if done.returncode:
+                    raise RuntimeError(f'The {args[0]} step failed: {done.stderr[-1500:]}')
+                self.answers[args] = json.loads(done.stdout.splitlines()[-1])
+            return self.answers[args]
+
+    def prepare(self):
+        """Work through every call in the background, so visitors wait less."""
+        for caller in range(len(CALLERS)):
+            self('words', caller)
+            time.sleep(.5)  # let a waiting visitor go first
+            mood = top(self('emotion', caller)[1])
+            time.sleep(.5)
+            text = self('reply', caller, mood)[0]
+            time.sleep(.5)
+            self('say', text)
+            time.sleep(.5)
 
 
-@st.cache_resource(show_spinner='Getting the models, about 2.1 GB. This takes a minute or two, on the first visit only.')
-def download():
-    step('download')
+@st.cache_resource(show_spinner='Downloading the models (2.2 GB). This happens once and takes a minute or two.')
+def desk():
+    return Desk()
 
 
-saved = st.cache_data(show_spinner=False)(step)
-
-
-def speak(words, key):
-    """Read the words aloud with the browser's own voice, once per reply."""
-    st.html(f"""<script>(() => {{
-        const key = {json.dumps('said-'+key)};
-        if (!window.speechSynthesis || window[key]) return;
-        window[key] = true;
-        speechSynthesis.cancel();
-        const line = new SpeechSynthesisUtterance({json.dumps(words).replace('<', chr(92)+'u003c')});
-        line.lang = 'en-US';
-        speechSynthesis.speak(line);
-    }})()</script>""", unsafe_allow_javascript=True)
+def top(p):
+    return max(p, key=p.get)
 
 
 def chart(p):
@@ -72,58 +80,67 @@ def wave(file):
     st.altair_chart(area.properties(height=110), width='stretch')
 
 
-def walk(caller, topic, key):
+def walk(caller):
     """One call, step by step."""
-    name, truth = CLIPS[caller]
-    file = str(ROOT/'samples'/name)
+    name, truth, question, _ = CALLERS[caller]
+    st.header(f'Caller {caller+1}')
     with st.container(border=True):
-        st.subheader('1. The caller speaks')
-        st.audio(file)
-        wave(file)
-    with st.container(border=True):
-        st.subheader('2. Speech becomes text')
-        with st.spinner('Whisper base is writing down the words'):
-            words = saved('words', file)
+        st.subheader('Words')
+        wave(ROOT/'samples/callers'/name)
+        with st.spinner('Writing down the words'):
+            words = desk()('words', caller)
         st.markdown(f'> {words}')
-        st.caption('The same words are said in every mood, so the text alone cannot tell you how the caller feels.')
+        st.caption('Written down by Whisper base.')
     with st.container(border=True):
-        st.subheader('3. The voice gives the emotion')
-        with st.spinner('Whisper large-v3 is listening to the tone'):
-            before, after = saved('emotion', file)
+        st.subheader('Emotion')
+        with st.spinner('Listening to the voice. This takes about 20 seconds the first time.'):
+            before, after = desk()('emotion', caller)
         left, right = st.columns(2)
-        for side, title, p in ((left, 'First time hearing them', before), (right, 'After 12 of their other clips', after)):
+        for side, title, p, note in ((left, 'First hearing', before, 'This setting is right on 83% of test clips.'),
+                                     (right, 'Knows the speaker', after, 'This setting is right on 89% of test clips. It uses 60 clips of the speaker, with no emotion labels.')):
             with side:
-                best = max(p, key=p.get)
-                mark = 'correct' if best == truth else f'the actor was {truth}'
+                best = top(p)
+                mark = 'right' if best == truth else f'wrong, the actor was playing {truth}'
                 st.metric(title, f'{best.capitalize()}, {p[best]:.0%}', mark, delta_color='off', delta_arrow='off')
                 chart(p)
-    mood = max(after, key=after.get)
+                st.caption(note)
+    mood = top(after)
     with st.container(border=True):
-        st.subheader('4. The language model answers')
-        st.write(f'RAVDESS actors do not talk about homes, so this step uses a sample question and the emotion from step 3, **{mood}**.')
-        st.chat_message('user').write(QUESTIONS[topic][0])
-        with st.spinner('Qwen2.5 is writing the reply'):
-            reply, plain = saved('reply', topic, mood)
+        st.subheader('Reply')
+        st.caption('RAVDESS actors only read fixed sentences, so the question here is one we wrote.')
+        st.chat_message('user').write(question)
+        with st.spinner('Writing the reply'):
+            reply, plain = desk()('reply', caller, mood)
         st.chat_message('assistant').write(reply)
-        speak(reply, key)
-        st.caption(f'Without the emotion it says: {plain}')
+        with st.spinner('Recording the reply'):
+            sound = desk()('say', reply)
+        st.audio(base64.b64decode(sound), format='audio/wav', autoplay=True)
+        st.caption(f'Without the emotion, the agent says: {plain}')
 
 
 def main():
-    st.set_page_config(page_title='Emotion-aware support call', page_icon=':material/call:')
-    st.title('A real estate agent that hears how you sound')
-    scores = json.loads((ROOT/'docs/live.json').read_text(encoding='utf-8'))['calls']['mixed']
-    st.caption(f"Research demo. On acted speech from people it never heard, the voice model names the right emotion out of eight "
-               f"{scores['stranger']['all']:.0%} of the time, or {scores['adapted']['all']:.0%} as it gets used to the speaker. Real callers are harder. "
-               'The caller is an actor from RAVDESS, a research set of acted speech, and the demo model never trained on them. The agency is not real.')
-    download()
-    caller = st.segmented_control('How the caller sounds', list(CLIPS), default='Angry') or 'Angry'
-    topic = st.segmented_control('What they ask about', list(QUESTIONS), default='A repair') or 'A repair'
-    if st.button('Run the call', type='primary'):
-        st.session_state.run = caller, topic, str(time.time())
-    run = st.session_state.get('run')
-    if run and run[:2] == (caller, topic):
-        walk(*run)
+    st.set_page_config(page_title='Real estate calls', page_icon=':material/call:')
+    st.title('A real estate agent that listens to tone of voice')
+    st.write('Six people are calling a real estate agency. Play a voice, guess how they feel, then let the model answer the call.')
+    totals = json.loads((ROOT/'docs/live.json').read_text(encoding='utf-8'))['totals']
+    known, first = st.columns(2)
+    for side, title, key, when in ((known, 'Accuracy once it knows the speaker', 'knowing_60_clips', 'after 60 clips of each speaker'),
+                                   (first, 'Accuracy on first hearing', 'first_hearing', 'from a single clip')):
+        side.metric(title, f"{totals[key]/totals['clips']:.0%}", border=True)
+        side.caption(f"{totals[key]:,} of {totals['clips']:,} clips right {when}, choosing from eight emotions.")
+    st.caption('Tested on 24 RAVDESS actors, each scored by a model that never trained on them. The callers below are six of those actors, '
+               'drawn at random and left out of training. The agency is made up.')
+    st.link_button('Code on GitHub', CODE, icon=':material/code:')
+    desk()
+    for row in (range(0, 3), range(3, 6)):
+        for column, caller in zip(st.columns(3), row):
+            with column.container(border=True):
+                st.markdown(f'**Caller {caller+1}**')
+                st.audio(str(ROOT/'samples/callers'/CALLERS[caller][0]))
+                if st.button('Answer', key=f'answer{caller}', width='stretch'):
+                    st.session_state.caller = caller
+    if 'caller' in st.session_state:
+        walk(st.session_state.caller)
 
 
 main()

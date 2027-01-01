@@ -4,6 +4,8 @@ This project began as a tool for spotting customer emotion on service calls. It 
 
 Emotion models can skip clips they are unsure about. A developer picks a confidence cut-off on familiar data, say one that gives 80% accuracy, and ships it. I measured what that cut-off delivers on a speech corpus the model has never heard, and tested three ways to repair it. The code is PyTorch.
 
+The best model here names one of eight emotions with **89.6% accuracy** on RAVDESS: 1,290 of 1,440 clips, from 24 actors it never trained on, after rescaling each actor's features with 60 unlabelled clips of that actor. Without those clips it scores 82.6%.
+
 ![Accuracy promised against accuracy delivered on six unseen corpora](docs/figures/promises.png)
 
 Each panel leaves one corpus out of training. Points below the dashed line are broken promises.
@@ -37,7 +39,7 @@ Eight emotions, 24 actors, five folds. Every actor is scored by a model that nev
 | CNN, trained from scratch | 60.4% | 56.1% to 64.5% | 73.5% |
 | WavLM Base+, fine-tuned | 74.3% | 70.4% to 78.1% | 90.3% |
 | Four feature sets combined | 82.6% | 77.8% to 87.0% | 94.3% |
-| Same, scaled to each speaker | **89.6%** | 85.6% to 93.1% | 98.0% |
+| Same, scaled to each speaker (60 clips each) | **89.6%** | 85.6% to 93.1% | 98.0% |
 
 ![RAVDESS accuracy per actor, and accuracy when the model may skip clips](docs/figures/ravdess.png)
 
@@ -76,7 +78,7 @@ Sad is the weakest. It is most often heard as calm, and calm as sad.
 
 ### Scaling to the speaker
 
-People differ in how high, loud or tense their normal voice is. The last row removes that by rescaling every feature with the speaker's own clips. It needs no labels, but it does use recordings of the test speaker, so compare it only with other methods that adapt to the speaker.
+People differ in how high, breathy or tense their normal voice is. The last row removes that by rescaling every feature with the speaker's own clips. It needs no labels, but it does use recordings of the test speaker, so compare it only with other methods that adapt to the speaker.
 
 ![Accuracy by number of clips from the new speaker, and by which clips they are](docs/figures/speaker.png)
 
@@ -89,15 +91,25 @@ Calls lose most of the high and low sound. I passed the same clips through a sim
 | Model | Studio audio | Phone audio |
 | --- | --- | --- |
 | Four feature sets combined | 82.6% | 79.0% |
-| Same, scaled to each speaker | 89.6% | 88.3% |
+| Same, scaled to each speaker (60 clips each) | 89.6% | 88.3% |
 
 These are still acted clips. The simulation leaves out background noise, echo and dropped audio, and real callers are mostly calm, which is the case where speaker scaling does badly.
 
 ## Demo
 
-[demo/app.py](demo/app.py) is a Streamlit page that walks through one call to a real estate agency. A RAVDESS actor the demo model never trained on speaks, Whisper base writes down the words, and the emotion model reads the tone of voice. A small language model then answers a customer question with that emotion in mind, and the browser reads the answer aloud. RAVDESS actors only say fixed sentences, so the customer questions are samples.
+[demo/app.py](demo/app.py) is a Streamlit page where six RAVDESS actors call a real estate agency. For each call, Whisper base writes down the words and the emotion model names the emotion from the voice. A small language model then answers a customer question with that emotion in mind, and [Piper](https://github.com/OHF-Voice/piper1-gpl) reads the answer aloud.
 
-The emotion model gets used to a speaker as it hears more of them. The usual way is to subtract a person's average clip, which fails when most of their clips share one mood: a calm caller's average is calm, so calm disappears. Here each phrase first gives up what its guessed emotion usually adds, and only the rest counts as the speaker's own voice. The guesses and the voice are refined together, from the first phrase on.
+The demo runs on Whisper features alone. Once it knows a speaker from 60 unlabelled clips it is right **89%** of the time (1,278 of 1,440 clips, 24 actors). On first hearing it is right 83% of the time (1,197 of 1,440). The page shows both.
+
+The six actors and clips were drawn at random, and the demo model never trained on those actors. It gets all six right once it knows the speaker. On first hearing it gets five, and hears the sad caller as happy. RAVDESS actors only read fixed sentences, so the customer questions are made up.
+
+[Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies. For an angry, sad, worried, surprised or disgusted caller, a fixed opening line comes first.
+
+To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. Each step loads its model in a separate process and then exits, to stay inside the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.2 GB of models to the server.
+
+### Adapting during a call
+
+A real call does not start with 60 clips of the caller, so I also tried adapting as the clips arrive. The demo does not use this. The usual way is to subtract a person's average clip, which fails when most of their clips share one mood: a calm caller's average is calm, so calm disappears. Here each phrase first gives up what its guessed emotion usually adds, and only the rest counts as the speaker's own voice. The guesses and the voice are refined together, from the first phrase on.
 
 I tested this by playing 20 clips from each unheard RAVDESS actor in order and scoring each clip with only the clips so far. Whisper features only, settings picked on other actors, ten random orders per actor.
 
@@ -108,10 +120,6 @@ I tested this by playing 20 clips from each unheard RAVDESS actor in order and s
 | First eight calm or neutral | 82.3% | 55.5% | 83.4% |
 
 The gain over not adapting is clear only for mixed moods (95% interval 0.4 to 3.3 points). On the calm orders it is too small to call. What the method does reliably is avoid the collapse.
-
-[Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) writes the replies. For an angry, sad, worried, surprised or disgusted caller, a fixed opening line comes first.
-
-To host it on [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `demo/app.py` as the main file. Python 3.12 and 3.14 both work. Each step loads its model in a separate process and then exits, to stay inside the free limits of 2.7 GB of memory and two cores. The first start downloads about 2.1 GB of models to the server.
 
 ## Limits
 

@@ -176,6 +176,10 @@ class Judge:
         """Each phrase on its own, knowing nothing about the speaker."""
         return self.score(self.units(x), 'stranger')
 
+    def known(self, x, mean, spread):
+        """Phrases from a speaker whose average and spread over many clips are known."""
+        return self.score((x-mean)/spread, 'known')
+
     def __call__(self, x):
         """Every phrase heard so far from one speaker, each scored with all of them in mind."""
         u, count = self.units(x), len(x)
