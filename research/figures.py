@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -94,9 +95,31 @@ def speaker(data, checks):
     save(fig, 'speaker.png')
 
 
+def emotions(data):
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.9), sharey=True, layout='constrained')
+    shades = LinearSegmentedColormap.from_list('blue', ['#ffffff', BLUE])
+    for ax, (key, title) in zip(axes, (('none', 'Nothing known about the speaker'), ('speaker', 'Scaled to the speaker'))):
+        names = list(data[key]['emotions'])
+        order = [names.index(n) for n in ('angry', 'disgust', 'surprise', 'fear', 'happy', 'sad', 'neutral', 'calm')]
+        share = np.array(data[key]['confusion'])[np.ix_(order, order)]
+        share = share/share.sum(1, keepdims=True)
+        ax.imshow(share, cmap=shades, vmin=0, vmax=1)
+        for i, j in np.ndindex(*share.shape):
+            if share[i, j] >= .005:
+                ax.text(j, i, f'{share[i, j]:.0%}', ha='center', va='center', fontsize=9, color='white' if share[i, j] > .6 else INK)
+        ax.set_xticks(range(8), [names[k] for k in order], rotation=35, ha='right')
+        ax.set_yticks(range(8), [names[k] for k in order])
+        ax.set(title=f"{title}: {data[key]['accuracy']:.1%}", xlabel='What the model said')
+        ax.tick_params(length=0)
+        ax.spines[:].set_visible(False)
+    axes[0].set_ylabel('What the actor performed')
+    save(fig, 'emotions.png')
+
+
 if __name__ == '__main__':
     votes = json.loads((ROOT/'docs/voting.json').read_text(encoding='utf-8'))
     promises(votes)
     tradeoff(votes)
     benchmark(json.loads((ROOT/'docs/benchmark.json').read_text(encoding='utf-8')))
     speaker(*(json.loads((ROOT/f'docs/{name}.json').read_text(encoding='utf-8')) for name in ('speaker', 'speaker_checks')))
+    emotions(json.loads((ROOT/'docs/speaker.json').read_text(encoding='utf-8')))

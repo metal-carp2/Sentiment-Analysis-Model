@@ -39,6 +39,17 @@ def describe(p, y, speaker):
             'coverage': list(LEVELS), 'answered_accuracy': [float(right[order[:round(c*len(y))]].mean()) for c in LEVELS]}
 
 
+def by_emotion(p, y, names):
+    """F1 scores, per-emotion recall, precision and F1, and the confusion matrix (rows are true emotions)."""
+    table = np.zeros((len(names), len(names)), int)
+    np.add.at(table, (y, p.argmax(1)), 1)
+    hit, true, said = np.diag(table), table.sum(1), table.sum(0)
+    f1 = 2*hit/np.maximum(true+said, 1)
+    return {'macro_f1': float(f1.mean()), 'weighted_f1': float((f1*true).sum()/true.sum()), 'confusion': table.tolist(),
+            'emotions': {n: {'clips': int(true[i]), 'recall': float(hit[i]/max(true[i], 1)), 'precision': float(hit[i]/max(said[i], 1)),
+                             'f1': float(f1[i])} for i, n in enumerate(names)}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, required=True)

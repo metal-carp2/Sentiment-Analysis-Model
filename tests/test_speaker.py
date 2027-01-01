@@ -4,6 +4,7 @@ from research.benchmark import FOLDS
 from research.ensemble import grow
 from research.phone import phone
 from research.speaker import by_speaker, inner
+from research.summarize import by_emotion
 
 
 class SpeakerTests(unittest.TestCase):
@@ -34,6 +35,15 @@ class SpeakerTests(unittest.TestCase):
         self.assertAlmostEqual(level(6000), .3/np.sqrt(2), delta=.02)
         self.assertAlmostEqual(level(60), .3/np.sqrt(2), delta=.02)
         self.assertGreater(level(2000), .28)
+
+    def test_emotion_scores_match_sklearn(self):
+        from sklearn.metrics import confusion_matrix, f1_score
+        rng = np.random.default_rng(0)
+        y, p = rng.integers(0, 4, 200), rng.random((200, 4))
+        out = by_emotion(p, y, list('abcd'))
+        self.assertAlmostEqual(out['macro_f1'], f1_score(y, p.argmax(1), average='macro'))
+        self.assertAlmostEqual(out['weighted_f1'], f1_score(y, p.argmax(1), average='weighted'))
+        self.assertEqual(out['confusion'], confusion_matrix(y, p.argmax(1)).tolist())
 
     def test_ensemble_prefers_the_better_model(self):
         y = np.tile(np.arange(4), 10)

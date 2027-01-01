@@ -47,6 +47,33 @@ The combined model mixes learned features from Whisper, WavLM Large and HuBERT w
 
 The best comparable published result I could check is about 82%, level with the 82.6% row. A 2026 paper reports 90.8% with a much larger model whose training data is not public.
 
+### Full metrics
+
+| | Nothing known about the speaker | Scaled to the speaker |
+| --- | --- | --- |
+| Accuracy | 82.6% | 89.6% |
+| Average recall | 82.3% | 89.5% |
+| Macro F1 | 82.3% | 89.6% |
+| Weighted F1 | 82.8% | 89.6% |
+| Lowest and highest actor | 50% to 97% | 60% to 98% |
+
+F1 for each emotion:
+
+| Emotion | Clips | Nothing known | Scaled to the speaker |
+| --- | --- | --- | --- |
+| Disgust | 192 | 89.8% | 94.6% |
+| Angry | 192 | 90.8% | 93.2% |
+| Surprise | 192 | 86.7% | 92.5% |
+| Happy | 192 | 83.3% | 92.2% |
+| Neutral | 96 | 75.9% | 89.9% |
+| Fear | 192 | 82.9% | 88.7% |
+| Calm | 192 | 81.3% | 87.3% |
+| Sad | 192 | 68.0% | 78.6% |
+
+![Which emotions the model mixes up, before and after scaling to the speaker](docs/figures/emotions.png)
+
+Sad is the weakest. It is most often heard as calm, and calm as sad.
+
 ### Scaling to the speaker
 
 People differ in how high, loud or tense their normal voice is. The last row removes that by rescaling every feature with the speaker's own clips. It needs no labels, but it does use recordings of the test speaker, so compare it only with other methods that adapt to the speaker.

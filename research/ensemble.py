@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from research.benchmark import FOLDS
 from research.corpora import ALL, build
 from research.speaker import by_speaker, inner
-from research.summarize import describe
+from research.summarize import by_emotion, describe
 
 ENCODERS = ('whisper-large-v3', 'wavlm-large', 'hubert-large')
 STRENGTHS = (.003, .03)
@@ -103,7 +103,7 @@ def main():
             return p
         p = combine('all')
         np.savez(args.data/f'ensemble-{name}.npz', p=p, y=y, speaker=speaker)
-        results[name] = {'inner_accuracy': inside, 'mix': [[f'{v} C={c}' for v, c in m] for m in mixes], **describe(p, y, speaker),
+        results[name] = {'inner_accuracy': inside, 'mix': [[f'{v} C={c}' for v, c in m] for m in mixes], **describe(p, y, speaker), **by_emotion(p, y, ALL),
                          'folds': [float((p.argmax(1) == y)[np.isin(speaker, [f'ravdess:{a:02d}' for a in fold])].mean()) for fold in FOLDS]}
         if adapt:
             results['few'] = {k: [float((combine((k, d)).argmax(1) == y).mean()) for d in range(5)] for k in FEW}
